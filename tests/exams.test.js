@@ -121,3 +121,24 @@ test('Tema di controllo: carrelli interni, molla, doppio pendolo e asta √5 b i
   near(evaluate(r.primary.fields[5].M, 1), 3 / 2);
   near(evaluate(r.primary.fields[5].M, 2), 2);
 });
+
+test('Telaio con diagonale AB: scorrimenti, carico su GE e congruenza della molla in I', () => {
+  const model = structuredClone(examples.find(m => m.release === 'I/G/mi'));
+  const r = solve(model);
+  assert.equal(r.X.length, 1);
+  assert.equal(unknown(r), 'W_IG');
+  assert.deepEqual(model.ref, {b: 550, F: 2510});
+  near(r.elements[0].L, Math.sqrt(5));
+  near(r.delta[0], -7 / 36);
+  near(r.flexibility[0][0], 19 / 12);
+  near(r.X[0], 7 / 57);
+  // The vertical roller at B transfers a horizontal force only. The D slider releases shear
+  // on CD, the G slider releases the axial force on IG, and the hinge at E releases moment.
+  check(r, [['A/B', 4 / Math.sqrt(5), -2, 0], ['C/D', -3, 1, 1],
+            ['G/E', 43 / 114, -1 / 2, 0], ['I/G', 0, -7 / 57, -1 / 2]]);
+  const hf = model.members.findIndex(e => e.a === 'H' && e.b === 'F');
+  near(r.work0[0][hf].imposed, 1 / 6);
+  model.members.find(e => e.a === 'I' && e.b === 'G').springI = 3;
+  model.members[hf].kappa = 2;
+  near(solve(model).X[0], 5 / 12);
+});

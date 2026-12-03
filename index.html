@@ -3,7 +3,707 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TrussSolver · Banco di calcolo</title>
-<link rel="stylesheet" href="style.css">
+<style>
+:root{
+  --ink:#172e31;
+  --muted:#586d70;
+  --light:#d6dfdc;
+  --green:#006f62;
+  --wash:#e5f2ee;
+  --bg:#f4f6f3;
+  --orange:#ae501d;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+  font-size:14px
+}
+*{
+  box-sizing:border-box
+}
+body{
+  margin:0
+}
+header{
+  height:66px;
+  background:#fff;
+  display:flex;
+  align-items:center;
+  padding:0 clamp(16px,4vw,70px);
+  gap:18px;
+  border-bottom:1px solid var(--light)
+}
+.brand{
+  font-size:25px;
+  font-weight:720;
+  letter-spacing:-1.4px;
+  display:flex;
+  align-items:center
+}
+.brand svg{
+  margin-right:9px
+}
+.brand span{
+  color:var(--green)
+}
+.divider{
+  height:22px;
+  border-left:1px solid var(--light)
+}
+.head-sub,.muted{
+  color:var(--muted)
+}
+button,select,input{
+  font:inherit;
+  color:inherit
+}
+button,.picker{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:36px;
+  border:1px solid #c9d5d1;
+  border-radius:6px;
+  background:white;
+  padding:7px 12px;
+  cursor:pointer;
+  font-weight:550
+}
+button:hover,.picker:hover{
+  background:#edf4f1
+}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
+  outline:2px solid #008b79;
+  outline-offset:2px
+}
+svg.icon{
+  display:inline-block;
+  width:17px;
+  height:17px;
+  vertical-align:middle;
+  flex-shrink:0
+}
+.head-actions{
+  margin-left:auto;
+  display:flex;
+  gap:8px
+}
+.head-actions button:first-child{
+  border-color:transparent
+}
+.primary{
+  background:var(--green);
+  color:white;
+  border-color:var(--green);
+  padding-inline:19px
+}
+.primary:hover{
+  background:#00574c
+}
+.project-actions,.tool-group,.board-tools{
+  display:flex;
+  align-items:center;
+  gap:7px
+}
+.project-actions{
+  flex-wrap:wrap
+}
+.picker select{
+  background:transparent;
+  border:0;
+  max-width:180px;
+  cursor:pointer
+}
+.project-actions button,.picker{
+  min-height:41px
+}
+main{
+  max-width:1600px;
+  margin:auto;
+  padding:27px clamp(14px,4vw,70px) 48px
+}
+.project{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:22px;
+  gap:12px
+}
+.overline,.cap{
+  font:600 10px var(--mono);
+  letter-spacing:1.55px;
+  color:var(--muted);
+  text-transform:uppercase
+}
+.overline{
+  display:flex;
+  align-items:center;
+  gap:7px
+}
+.overline b,.grid-dot{
+  width:7px;
+  height:7px;
+  background:#078575;
+  display:inline-block
+}
+.overline b{
+  border-radius:50%
+}
+h1{
+  font-size:clamp(28px,3vw,42px);
+  line-height:1.12;
+  letter-spacing:-1.7px;
+  margin:6px 0 0;
+  font-weight:650
+}
+h2,h3,p{
+  margin:0
+}
+h2{
+  display:flex;
+  gap:9px;
+  align-items:center;
+  font-size:16px;
+  letter-spacing:-.3px
+}
+h2 svg{
+  color:var(--green)
+}
+h3{
+  font-size:19px;
+  margin:6px 0 13px
+}
+.workbench{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(255px,27%);
+  gap:16px
+}
+.panel{
+  background:#fff;
+  border:1px solid #cfdad5;
+  border-radius:10px;
+  overflow:hidden
+}
+.panel-head{
+  min-height:52px;
+  padding:12px 18px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid var(--light);
+  gap:8px
+}
+.mono,.value,td:not(:first-child),.counts{
+  font-family:var(--mono)
+}
+.counts{
+  font-size:11px;
+  color:var(--muted)
+}
+.board-tools{
+  padding:9px 14px;
+  justify-content:space-between;
+  border-bottom:1px solid var(--light)
+}
+.board-tools button{
+  border-color:transparent;
+  min-height:31px;
+  padding:5px 9px;
+  font-size:12px
+}
+.active,.board-tools button.active{
+  background:var(--wash);
+  color:var(--green);
+  border-color:#b4d7ce
+}
+.drawing{
+  position:relative;
+  background:#fafcf9
+}
+.drawing svg{
+  display:block;
+  width:100%;
+  height:clamp(300px,32vw,460px);
+  touch-action:manipulation
+}
+.drawing-foot{
+  position:absolute;
+  bottom:9px;
+  left:13px;
+  right:13px;
+  display:flex;
+  justify-content:space-between;
+  pointer-events:none;
+  color:#526960;
+  font:10px var(--mono)
+}
+.drawing-foot span{
+  background:#fafcf9e8;
+  padding:3px 4px
+}
+.grid-dot{
+  background:#8aa49b;
+  width:5px;
+  height:5px;
+  margin-right:4px
+}
+.hint{
+  border-top:1px solid var(--light);
+  padding:10px 16px;
+  font-size:12px;
+  color:var(--muted);
+  min-height:36px
+}
+.inspector{
+  display:flex;
+  flex-direction:column
+}
+.inspector #inspector{
+  flex:1;
+  padding:16px;
+  max-height:520px;
+  overflow:auto
+}
+.inspector select,.inspector input:not([type=checkbox]){
+  width:100%;
+  min-width:0;
+  padding:7px 8px;
+  border:1px solid #c8d6d1;
+  border-radius:5px;
+  background:#fff
+}
+.inspector .object{
+  width:100%;
+  font-weight:600;
+  background:#f4f7f5
+}
+.props{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-top:12px
+}
+.props label,.full-field{
+  display:flex;
+  gap:5px;
+  flex-direction:column;
+  font-size:12px;
+  color:var(--muted)
+}
+.props input{
+  font-family:var(--mono)
+}
+.span2{
+  grid-column:1/-1
+}
+.check{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  margin:10px 0
+}
+.cap{
+  display:block;
+  margin:17px 0 8px
+}
+.inspector .cap:first-child{
+  margin-top:0
+}
+.setting{
+  padding:10px 0;
+  border-bottom:1px solid #e3e9e5;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px
+}
+.setting span:first-child{
+  color:var(--muted)
+}
+.setting strong{
+  font:550 12px var(--mono)
+}
+.subtext{
+  font-size:12px;
+  color:var(--muted);
+  line-height:1.55
+}
+.delete{
+  color:#964128;
+  margin-top:12px;
+  font-size:12px
+}
+.analysis{
+  margin-top:18px
+}
+.tag{
+  border-radius:100px;
+  padding:4px 9px;
+  background:var(--wash);
+  color:var(--green);
+  font:600 11px var(--mono)
+}
+.pending{
+  background:#f9eddb;
+  color:#805519
+}
+.result-nav{
+  display:flex;
+  gap:18px;
+  border-bottom:1px solid var(--light);
+  padding:0 18px;
+  overflow:auto
+}
+.result-nav button{
+  white-space:nowrap;
+  border:0;
+  border-bottom:2px solid transparent;
+  border-radius:0;
+  padding:11px 1px;
+  color:var(--muted);
+  font-size:13px
+}
+.result-nav button.on{
+  color:var(--green);
+  border-color:var(--green)
+}
+.report-body{
+  padding:16px 18px
+}
+.result-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap
+}
+.result-bar select{
+  padding:6px;
+  border:1px solid var(--light);
+  border-radius:5px;
+  background:white
+}
+.seg{
+  display:flex;
+  gap:4px
+}
+.seg button{
+  min-height:29px;
+  font:600 12px var(--mono);
+  padding:4px 10px
+}
+.result-grid{
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(170px,1fr);
+  gap:16px;
+  margin:14px 0
+}
+.plot{
+  min-width:0;
+  border:1px solid var(--light);
+  border-radius:6px;
+  background:#fafcf9
+}
+.plot svg{
+  width:100%;
+  height:300px;
+  display:block
+}
+.result-card{
+  background:#eef6f2;
+  border:1px solid #d5e5dd;
+  border-radius:6px;
+  padding:15px;
+  margin-bottom:10px
+}
+.result-card .cap{
+  margin:0 0 8px;
+  color:#527266
+}
+.big{
+  font:600 21px var(--mono);
+  color:var(--green)
+}
+details{
+  border-top:1px solid var(--light);
+  padding:10px 0
+}
+summary{
+  cursor:pointer;
+  font-weight:580
+}
+details p,.report-body p{
+  line-height:1.6
+}
+.scroll{
+  overflow-x:auto
+}
+table{
+  border-collapse:collapse;
+  font-size:12px;
+  min-width:360px;
+  width:100%
+}
+td,th{
+  padding:7px 9px;
+  text-align:left;
+  border-bottom:1px solid #e2e8e4;
+  white-space:nowrap
+}
+th{
+  font-size:11px;
+  color:var(--muted);
+  background:#f5f8f6
+}
+.formula{
+  font:13px/1.7 var(--mono);
+  background:#f3f7f4;
+  padding:10px 12px;
+  border-radius:5px;
+  margin:8px 0;
+  overflow:auto
+}
+.report-body h3:not(:first-child){
+  margin-top:20px
+}
+.error-box{
+  color:#88452d;
+  background:#fff6ee
+}
+.note{
+  padding:18px;
+  line-height:1.6
+}
+.inspector details{
+  margin-top:13px
+}
+.inspector summary{
+  font-size:12px
+}
+.help{
+  font-size:12px;
+  color:var(--muted);
+  margin:8px 0
+}
+.model-opts{
+  margin-top:14px
+}
+button:disabled{
+  opacity:.5;
+  cursor:default
+}
+@media(max-width:850px){
+  .workbench{
+    grid-template-columns:minmax(0,1fr) 230px;
+    gap:10px
+  }
+  .counts{
+    font-size:10px
+  }
+  .board-tools{
+    padding:7px
+  }
+  .tool-group{
+    gap:2px
+  }
+  .board-tools button{
+    padding:5px
+  }
+  .head-sub{
+    font-size:12px
+  }
+  main{
+    padding-inline:16px
+  }
+}
+@media(max-width:660px){
+  header{
+    height:55px;
+    gap:7px;
+    padding:0 12px
+  }
+  .brand{
+    font-size:22px
+  }
+  .head-sub,.divider{
+    display:none
+  }
+  .head-actions button{
+    font-size:12px;
+    padding:6px 8px
+  }
+  .project{
+    align-items:flex-start;
+    flex-direction:column;
+    gap:12px;
+    margin-bottom:14px
+  }
+  .project-actions{
+    width:100%;
+    justify-content:space-between
+  }
+  .workbench,.result-grid{
+    grid-template-columns:1fr
+  }
+  .drawing svg{
+    height:280px
+  }
+  .inspector #inspector{
+    max-height:370px
+  }
+  .panel-head{
+    padding:10px 12px
+  }
+  .analysis{
+    margin-top:12px
+  }
+  .report-body{
+    padding:12px
+  }
+  .plot svg{
+    height:245px
+  }
+  main{
+    padding:18px 10px 32px
+  }
+  .result-nav{
+    gap:12px;
+    padding:0 12px
+  }
+  .tool-group button{
+    font-size:11px
+  }
+  .counts{
+    font-size:10px
+  }
+  .inspector .setting{
+    padding:7px 0
+  }
+}
+.plot.complex svg{
+  height:470px
+}
+@media(max-width:660px){
+  .plot.complex svg{
+    height:390px
+  }
+  .result-bar:has(#work-element){
+    align-items:flex-start;
+    flex-direction:column
+  }
+}
+
+.drawing svg { height: clamp(430px, 38vw, 560px); }
+@media (max-width: 660px) { .drawing svg { height: 380px; } }
+
+.diagram-sheet {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.diagram-sheet .diagram-notes { grid-column: 1 / -1; }
+.diagram-sheet .result-card { float: right; margin: 0 0 10px 16px; }
+.diagram-sheet .diagram-notes::after { content: ""; display: block; clear: both; }
+.seg { flex-wrap: wrap; }
+@media (max-width: 660px) {
+  .diagram-sheet .result-card { float: none; margin: 0 0 10px; }
+}
+
+@media (max-width: 760px) { .diagram-sheet { grid-template-columns: 1fr; } }
+
+.board-tools, .board-tools .tool-group { flex-wrap: wrap; }
+.view-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+#zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--muted); }
+#canvas.hand-tool { touch-action: none; user-select: none; }
+#canvas.hand-tool, #canvas.hand-tool * { cursor: grab !important; }
+#canvas.dragging, #canvas.dragging * { cursor: grabbing !important; }
+
+.inspector textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid #c8d6d1;
+  border-radius: 5px;
+  background: #fff;
+  font: 12px/1.5 var(--mono);
+  color: inherit;
+  resize: vertical;
+}
+.section-sheet {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr);
+  gap: 16px;
+  margin: 14px 0;
+  align-items: start;
+}
+.section-sheet .plot svg { height: 340px; }
+table.values td { padding: 5px 9px; }
+table.values td:nth-child(2) { color: var(--muted); font-family: inherit; white-space: normal; }
+table.values td:nth-child(3) { text-align: right; font-weight: 600; }
+@media (max-width: 760px) { .section-sheet { grid-template-columns: 1fr; } }
+
+figure.plot { margin: 0; }
+figure.plot figcaption {
+  padding: 6px 10px 9px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--light);
+  background: #fff;
+}
+.result-grid.reactions { grid-template-columns: minmax(0, 2.2fr) minmax(220px, 1fr); }
+.result-grid.reactions .plot svg { height: 560px; }
+.report-body h4 { margin: 14px 0 6px; font-size: 13px; }
+ul.choices { margin: 0 0 12px; padding-left: 18px; line-height: 1.7; }
+/* Quadro contributi PLV, ruled like the solution sheets. */
+table.quadro { width: auto; min-width: 0; margin: 4px 0 12px; }
+table.quadro th, table.quadro td {
+  padding: 4px 9px;
+  text-align: center;
+  font: 12px var(--mono);
+  border-bottom: 0;
+  background: none;
+  color: var(--ink);
+}
+table.quadro th { border-bottom: 1px solid #8d9a95; font-weight: 600; }
+table.quadro td:first-child, table.quadro th:first-child { text-align: left; border-right: 1px solid #8d9a95; }
+table.quadro tr.pair td { border-bottom: 1px solid #cfd8d4; }
+table.quadro td.sum { border-left: 1px solid #8d9a95; border-bottom: 1px solid #cfd8d4; }
+table.quadro td.sum + td.sum { border-left: 1px solid #cfd8d4; }
+table.quadro tr.extra td { border-bottom: 1px solid #cfd8d4; }
+table.quadro tr.extra td:nth-child(2) { text-align: left; font-family: inherit; }
+.formula.developments { line-height: 2.1; white-space: nowrap; }
+.formula sub, .formula sup, table.quadro sub { font-size: 75%; }
+
+.equations-bar { justify-content: flex-start; margin-bottom: 8px; }
+table.equations { width: auto; min-width: 0; margin-bottom: 4px; }
+table.equations th, table.equations td { padding: 7px 16px 7px 9px; font: 13px var(--mono); }
+table.equations td:first-child { font: 600 13px inherit; font-family: inherit; }
+table.equations td.note { color: var(--muted); font: 12px inherit; font-family: inherit; white-space: normal; }
+
+select.language {
+  min-height: 36px;
+  border: 1px solid #c9d5d1;
+  border-radius: 6px;
+  background: #fff;
+  padding: 6px 8px;
+  cursor: pointer;
+  font-weight: 550;
+}
+
+.site-foot {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 clamp(14px, 4vw, 70px) 34px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.site-foot a { color: var(--green); font-weight: 600; text-decoration: none; }
+.site-foot a:hover { text-decoration: underline; }
+</style>
 </head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 42 36" width="38" height="34" aria-hidden="true"><path d="M4 29 18 5l19 24H4l20-10" fill="none" stroke="#00806f" stroke-width="3"/><g fill="#00806f"><circle cx="4" cy="29" r="3.3"/><circle cx="18" cy="5" r="3.3"/><circle cx="37" cy="29" r="3.3"/></g></svg>Truss<span>Solver</span></div><i class="divider"></i><span class="head-sub" data-t="Analisi strutturale 2D">Analisi strutturale 2D</span><div class="head-actions"><select id="language" class="language" aria-label="Lingua · Language"><option value="it">Italiano</option><option value="en">English</option></select><button id="open"><i data-icon="folder"></i> <span data-t="Apri">Apri</span></button><button id="save"><i data-icon="save"></i> <span data-t="Salva">Salva</span></button></div><input hidden type="file" id="file" accept=".json,application/json"></header>
@@ -24,8 +724,2771 @@
 <div class="hint" id="hint" aria-live="polite"></div></section>
 <aside class="panel inspector"><div class="panel-head"><h2><i data-icon="sliders"></i> <span data-t="Proprietà">Proprietà</span></h2></div><div id="inspector"></div></aside>
 </div>
-<section class="panel analysis"><div class="panel-head"><h2><i data-icon="wave"></i> <span data-t="Analisi strutturale">Analisi strutturale</span></h2><span id="status" role="status"></span></div><div id="analysis"></div></section>
+<section class="panel analysis"><div class="panel-head"><h2><i data-icon="wave"></i> <span data-t="Analisi strutturale">Analisi strutturale</span></h2><span id="status" role="status"></span></div><div id="analysis"><noscript>Attiva JavaScript per disegnare la struttura e calcolare i diagrammi.</noscript></div></section>
 </main>
 <footer class="site-foot"><span data-t="TrussSolver è gratuito per tutti.">TrussSolver è gratuito per tutti.</span> <a href="https://www.paypal.com/paypalme/mattiagottiii" target="_blank" rel="noopener" data-t="Se ti è stato utile, offrimi un caffè ☕">Se ti è stato utile, offrimi un caffè ☕</a></footer>
-<script src="src/i18n.js"></script><script src="src/solver.js"></script><script src="src/examples.js"></script><script src="src/numbers.js"></script><script src="src/drawing.js"></script><script src="src/section.js"></script><script src="src/report.js"></script><script src="src/navigation.js"></script><script src="src/app.js"></script>
+<script>
+// Interface languages. Texts are written in Italian in the code and looked up here when
+// English is chosen; a text without an entry is shown in Italian.
+const I18n = (() => {
+  const en = {
+    // Page
+    'TrussSolver · Banco di calcolo': 'TrussSolver · Structural workbench',
+    'Analisi strutturale 2D': '2D structural analysis',
+    'Apri': 'Open',
+    'Salva': 'Save',
+    'MODELLO ATTIVO': 'ACTIVE MODEL',
+    'Mostra decimali': 'Show decimals',
+    'Scegli un tema o crea un disegno': 'Choose an exam or start a drawing',
+    'Calcola': 'Solve',
+    'Tavola di disegno': 'Drawing board',
+    'Inquadratura della tavola': 'Board view',
+    'Riduci lo zoom': 'Zoom out',
+    'Livello di zoom': 'Zoom level',
+    'Aumenta lo zoom': 'Zoom in',
+    'Inquadra tutta la struttura': 'Fit the whole structure',
+    'Editor grafico della struttura piana': 'Graphic editor of the plane structure',
+    'Griglia': 'Grid',
+    'Proprietà': 'Properties',
+    'Analisi strutturale': 'Structural analysis',
+    'Modelli': 'Models',
+    '＋ Nuovo disegno': '＋ New drawing',
+    'Nuova struttura': 'New structure',
+    'Struttura senza nome': 'Untitled structure',
+    'TrussSolver è gratuito per tutti.': 'TrussSolver is free for everyone.',
+    'Se ti è stato utile, offrimi un caffè ☕': 'If it helped you, buy me a coffee ☕',
+    // Models
+    'Telaio con diagonale AB e molla in I': 'Frame with diagonal AB and rotational spring at I',
+    'Il modello assume rigidezza flessionale EJ uniforme e curvatura impressa θ su HF pari a −Fb/EJ. Il coefficiente della curvatura è da confermare sulla traccia.':
+      'The model assumes uniform flexural rigidity EJ and imposed curvature θ of −Fb/EJ on HF. The curvature coefficient still needs to be checked against the exercise sheet.',
+    'Tema 1 · Telaio con biella AB': 'Exam 1 · Frame with bar AB',
+    'Tema 2 · Carrello inclinato e molla rotazionale': 'Exam 2 · Inclined roller and rotational spring',
+    'Tema 8 · Doppio pendolo e molla traslazionale': 'Exam 8 · Double pendulum and translational spring',
+    'Tema 11 · Pattini interni e carico su un lato': 'Exam 11 · Internal sliders and one-sided load',
+    'Tema 13 · Cedimento imposto e asta inclinata': 'Exam 13 · Imposed settlement and inclined member',
+    // Board
+    'Seleziona': 'Select',
+    'Nodo': 'Node',
+    'Asta': 'Member',
+    'Mano': 'Pan',
+    'Annulla modifica': 'Undo',
+    'Seleziona un nodo o un’asta per modificarne le proprietà.': 'Select a node or a member to edit its properties.',
+    'Tocca la griglia per inserire un nodo. Puoi regolare le coordinate nelle proprietà.':
+        'Click the grid to add a node. You can adjust its coordinates in the properties.',
+    'Seleziona due nodi in sequenza per collegarli con un’asta.': 'Pick two nodes in sequence to join them with a member.',
+    'Trascina per spostare la vista. Usa le lenti, la rotellina o due dita per lo zoom.':
+        'Drag to move the view. Use the lenses, the wheel or two fingers to zoom.',
+    'Primo nodo {0} · scegli il secondo estremo.': 'First node {0} · pick the other end.',
+    'Questi nodi sono già collegati. Scegli un altro estremo.': 'These nodes are already joined. Pick another end.',
+    '{0} nodi · {1} aste': '{0} nodes · {1} members',
+    'Impossibile aprire il file. Seleziona un modello JSON salvato da TrussSolver.':
+        'The file cannot be opened. Choose a JSON model saved by TrussSolver.',
+    // Status
+    'Iperstatica · grado {0}': 'Statically indeterminate · degree {0}',
+    'Isostatica': 'Statically determinate',
+    'Verifica modello': 'Check the model',
+    'Da calcolare': 'Not solved yet',
+    'Premi Calcola per ottenere i diagrammi e lo svolgimento del modello corrente.':
+        'Press Solve to get the diagrams and the worked solution of the current model.',
+    // Properties: selection and node
+    'Selezione': 'Selection',
+    'Modello completo': 'Whole model',
+    'Nodo {0}': 'Node {0}',
+    'Asta {0}': 'Member {0}',
+    'Nome': 'Name',
+    'Lettera del nodo sulla traccia': 'Node letter on the exam sheet',
+    'Geometria': 'Geometry',
+    'Vincolo esterno': 'Support',
+    'Tipo di appoggio': 'Support type',
+    'Libero': 'Free',
+    'Cerniera a terra': 'Pinned support',
+    'Carrello · reazione verticale': 'Roller · vertical reaction',
+    'Carrello · reazione orizzontale': 'Roller · horizontal reaction',
+    'Doppio pendolo · scorre in orizzontale': 'Double pendulum · slides horizontally',
+    'Doppio pendolo · scorre in verticale': 'Double pendulum · slides vertically',
+    'Incastro': 'Fixed support',
+    'Molle e cedimenti del vincolo': 'Support springs and settlements',
+    'Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.':
+        'Stiffness of the spring between the node and the ground. The value 0 means a rigid support.',
+    'Spostamento imposto al vincolo, positivo verso destra, verso l’alto o in senso antiorario.':
+        'Displacement imposed on the support, positive to the right, upwards or anticlockwise.',
+    'k orizzontale [EJ/b³]': 'horizontal k [EJ/b³]',
+    'k verticale [EJ/b³]': 'vertical k [EJ/b³]',
+    'k rotazionale [EJ/b]': 'rotational k [EJ/b]',
+    'u orizzontale [Fb³/EJ]': 'horizontal u [Fb³/EJ]',
+    'v verticale [Fb³/EJ]': 'vertical v [Fb³/EJ]',
+    'φ rotazione ↺ [Fb²/EJ]': 'rotation φ ↺ [Fb²/EJ]',
+    'Carichi nodali': 'Nodal loads',
+    'Coppia W ↺ [Fb]': 'Couple W ↺ [Fb]',
+    'Elimina nodo': 'Delete node',
+    'Elimina asta': 'Delete member',
+    // Properties: member
+    'Elemento': 'Element',
+    'Tipo': 'Type',
+    'Trave': 'Beam',
+    'Biella': 'Bar',
+    'Trave {0}': 'Beam {0}',
+    'Biella {0}': 'Bar {0}',
+    'Tratteggio': 'Dashed side',
+    'Fibre tese per M positivo · {0}': 'Fibres in tension for positive M · {0}',
+    'A destra': 'On the right',
+    'A sinistra': 'On the left',
+    'Collegamenti ai nodi': 'Connections to the nodes',
+    'In {0}': 'At {0}',
+    'Continuo': 'Continuous',
+    'Cerniera': 'Hinge',
+    'Pattino · scorre di traverso all’asta': 'Slider · slides across the member',
+    'Pattino · scorre lungo l’asta': 'Slider · slides along the member',
+    'Pattino · piano inclinato': 'Slider · inclined plane',
+    'Carrello · scorre di traverso all’asta': 'Roller · slides across the member',
+    'Carrello · scorre lungo l’asta': 'Roller · slides along the member',
+    'Carrello · piano inclinato': 'Roller · inclined plane',
+    'Piano in {0} · Δx': 'Plane at {0} · Δx',
+    'Carico uniforme · assi globali': 'Uniform load · global axes',
+    'p lungo x [F/b]': 'p along x [F/b]',
+    'q lungo y [F/b]': 'q along y [F/b]',
+    'Carichi su un solo lato del nodo': 'Loads on one side of the node',
+    'Forze e coppie applicate all’estremo dell’asta, dalla parte dell’asta rispetto a cerniere, pattini e carrelli.':
+        'Forces and couples applied to the member end, on the member side of hinges, sliders and rollers.',
+    'Molle rotazionali agli estremi': 'Rotational springs at the ends',
+    'Rigidezza tra asta e nodo in EJ/b. Il valore 0 mantiene il collegamento rigido.':
+        'Stiffness between member and node in EJ/b. The value 0 keeps the connection rigid.',
+    'k in {0}': 'k at {0}',
+    'Rigidezza': 'Stiffness',
+    'Rigidezza [EJ]': 'Stiffness [EJ]',
+    'Deformazioni impresse': 'Imposed strains',
+    'Inserisci un decimale o una frazione valida. EA ed EJ devono essere positivi e le molle hanno rigidezza positiva o nulla.':
+        'Enter a valid decimal or fraction. EA and EJ must be positive and spring stiffnesses cannot be negative.',
+    // Properties: whole model
+    'Schema': 'Scheme',
+    'Telaio piano': 'Plane frame',
+    'Vincoli esterni': 'Supports',
+    'Unità': 'Units',
+    'Metodo delle forze': 'Force method',
+    'Incognita da rilasciare': 'Unknown to release',
+    'Automatica': 'Automatic',
+    ' · reazione in {0}': ' · reaction at {0}',
+    ' · sforzo normale di {0}': ' · axial force of {0}',
+    ' · coppia in {0} su {1}': ' · couple at {0} on {1}',
+    'Includi la deformabilità assiale': 'Include axial deformability',
+    'Impostazioni del disegno': 'Drawing settings',
+    'Nome del modello': 'Model name',
+    'Passo griglia [b]': 'Grid step [b]',
+    'Sezione e tensioni': 'Cross-section and stresses',
+    'Nessuna verifica': 'No check',
+    'Trave, con il lembo inferiore a destra andando da': 'Beam, with the lower edge on the right going from',
+    'Sezione nel nodo': 'Section at node',
+    'Quota del punto * [mm]': 'Height of point * [mm]',
+    'Profilo dal lembo inferiore: quota y e larghezza [mm], un punto per riga':
+        'Profile from the lower edge: height y and width [mm], one point per line',
+    'La sezione è simmetrica rispetto all’asse verticale. Ripeti la stessa quota per un gradino. Due larghezze diverse a quote diverse danno un tratto inclinato.':
+        'The section is symmetric about the vertical axis. Repeat the same height for a step. Two different widths at different heights give a sloping side.',
+    'Inserisci un valore positivo.': 'Enter a positive value.',
+    'Inserisci la quota del punto in mm.': 'Enter the height of the point in mm.',
+    'Ogni riga contiene quota e larghezza, con quote crescenti dal lembo inferiore.':
+        'Each line holds a height and a width, with heights increasing from the lower edge.',
+    'Il nome usa da 1 a 14 lettere o cifre, senza spazi.': 'The name uses 1 to 14 letters or digits, without spaces.',
+    'Esiste già un nodo con questo nome.': 'A node with this name already exists.',
+    'Nodo non trovato.': 'Node not found.',
+    // Solver messages
+    'Disegna almeno un’asta fra due nodi.': 'Draw at least one member between two nodes.',
+    'Il limite del banco è di 120 nodi e 200 aste.': 'The workbench is limited to 120 nodes and 200 members.',
+    'Gli identificativi dei nodi devono essere univoci e alfanumerici.': 'Node names must be unique and alphanumeric.',
+    'Controlla coordinate, vincoli e carichi nodali.': 'Check coordinates, supports and nodal loads.',
+    'Le molle dei vincoli richiedono rigidezze positive. Il valore 0 indica un vincolo rigido.':
+        'Support springs need positive stiffnesses. The value 0 means a rigid support.',
+    'Un cedimento si assegna solo lungo una componente vincolata del nodo.':
+        'A settlement can only be given along a restrained component of the node.',
+    'Ogni asta richiede due nodi distinti.': 'Every member needs two distinct nodes.',
+    'Due aste collegano la stessa coppia di nodi.': 'Two members join the same pair of nodes.',
+    'Un’asta ha lunghezza nulla.': 'A member has zero length.',
+    'Controlla carichi, deformazioni e rigidezze positive delle aste.': 'Check loads, imposed strains and positive stiffnesses of the members.',
+    'Una molla rotazionale richiede un estremo di trave senza cerniera e rigidezza positiva.':
+        'A rotational spring needs a beam end without a hinge and a positive stiffness.',
+    'La biella ammette carichi solo ai nodi e deformazione iniziale assiale.': 'A bar takes loads at its nodes only and an axial imposed strain.',
+    'I carichi di estremità si assegnano alle travi con valori numerici.': 'End loads are given to beams, as numbers.',
+    'Pattini e carrelli interni si assegnano agli estremi delle travi.': 'Sliders and internal rollers are assigned to beam ends.',
+    'Il piano di scorrimento inclinato richiede una direzione non nulla.': 'The inclined sliding plane needs a non-zero direction.',
+    'Collega tutti i nodi in una sola struttura.': 'Join all the nodes into one structure.',
+    'Il rilascio scelto non appartiene più al modello.': 'The chosen unknown no longer belongs to the model.',
+    'Una coppia agisce su un nodo con sole cerniere.': 'A couple acts on a node where every member is hinged.',
+    'Struttura labile. Verifica vincoli, cerniere e collegamenti.': 'The structure is a mechanism. Check supports, hinges and connections.',
+    'Questo rilascio produce un meccanismo. Scegli un’altra incognita o la selezione automatica.':
+        'Releasing this unknown gives a mechanism. Choose another unknown or the automatic choice.',
+    'Corpo libero con carichi non autoequilibrati. Verifica risultante e momento dei carichi o aggiungi i vincoli.':
+        'Free body with loads that are not self-balanced. Check the resultant and the moment of the loads, or add supports.',
+    'Compatibilità singolare. Attiva la deformabilità assiale e verifica le rigidezze.':
+        'Singular compatibility. Turn on axial deformability and check the stiffnesses.',
+    'Calcolo fuori scala. Controlla unità e valori inseriti.': 'The computation is out of range. Check units and values.',
+    // Results: tabs and stages
+    'Azioni interne': 'Internal forces',
+    'Reazioni': 'Reactions',
+    'Equilibrio': 'Equilibrium',
+    'Lavori virtuali': 'Virtual work',
+    'Sezione': 'Cross-section',
+    'Incognita iperstatica': 'Redundant unknown',
+    'Struttura isostatica': 'Statically determinate structure',
+    'Soluzione dall’equilibrio': 'Solved by equilibrium alone',
+    'Struttura finale': 'Final structure',
+    'Struttura principale': 'Primary structure',
+    'Servizio': 'Unit-load structure',
+    'Principale': 'Primary',
+    'Finale': 'Final',
+    'Struttura': 'Structure',
+    'Struttura da analizzare': 'Structure to show',
+    'Azioni interne dopo la sovrapposizione.': 'Internal forces after superposition.',
+    'Carichi assegnati sul sistema rilasciato. Tutte le incognite iperstatiche valgono zero.':
+        'Given loads on the released system. All redundant unknowns are zero.',
+    'Sistema rilasciato con {0} = +1 {1}. Tutte le altre incognite e i carichi assegnati valgono zero.':
+        'Released system with {0} = +1 {1}. All other unknowns and the given loads are zero.',
+    // Results: internal forces
+    'Tutti': 'All',
+    'N · Normale': 'N · Axial',
+    'T · Taglio': 'T · Shear',
+    'M · Momento': 'M · Moment',
+    'Azione interna': 'Internal force',
+    'Mostra i carichi sullo schema': 'Show the loads on the scheme',
+    'Diagrammi in multipli di F per normale e taglio e di Fb per il momento. Le ordinate positive sono disegnate sul lato tratteggiato. Nel diagramma M la curva si trova sul lato delle fibre tese.':
+        'Diagrams in multiples of F for axial and shear force and of Fb for the moment. Positive ordinates are drawn on the dashed side. In the M diagram the curve lies on the side of the fibres in tension.',
+    'Estremo interno': 'Interior extreme',
+    'Equazioni e valori di tutte le aste': 'Equations and values of all members',
+    'Ascissa s in unità di b dal primo al secondo nodo dell’asta. I segni di M(s) seguono il tratteggio scelto per ciascuna asta.':
+        'Abscissa s in units of b from the first to the second node of the member. The signs of M(s) follow the dashed side chosen for each member.',
+    'Convenzione positiva': 'Positive convention',
+    'Asta di cui mostrare le equazioni': 'Member whose equations are shown',
+    'Equazioni di un’asta': 'Equations of one member',
+    'x parte da {0}': 'x starts at {0}',
+    ' · la biella ha solo sforzo normale': ' · a bar carries axial force only',
+    'carichi assegnati, {0} = 0': 'given loads, {0} = 0',
+    'carichi assegnati': 'given loads',
+    'effetto di {0}': 'effect of {0}',
+    'La riga finale è la somma della principale e dei servizi con il valore dell’incognita: {0}. ':
+        'The final row is the sum of the primary and the unit-load rows with the value of the unknown: {0}. ',
+    'N e T sono in F e M in Fb, con q = F/b. Il segno di M segue il tratteggio dell’asta.':
+        'N and T are in F and M in Fb, with q = F/b. The sign of M follows the dashed side of the member.',
+    // Results: reactions
+    'Ogni asta è isolata dai nodi. Le frecce mostrano le forze e le coppie che i nodi le trasmettono, con il loro verso effettivo e il valore in multipli di F e di Fb.':
+        'Every member is isolated from its nodes. The arrows show the forces and couples that the nodes apply to it, with their actual direction and their value in multiples of F and Fb.',
+    'Reazioni vincolari': 'Support reactions',
+    'Componente': 'Component',
+    'Valore': 'Value',
+    'Corpo libero in equilibrio.': 'Free body in equilibrium.',
+    'Azioni dei nodi sulle aste': 'Actions of the nodes on the members',
+    'Estremo': 'End',
+    'H_AB, V_AB e W_AB agiscono sull’asta AB nell’estremo A, positive verso destra, verso l’alto e in senso antiorario.':
+        'H_AB, V_AB and W_AB act on member AB at its end A, positive to the right, upwards and anticlockwise.',
+    // Results: equilibrium
+    'Equilibrio ai nodi': 'Equilibrium of the nodes',
+    'Per ogni nodo si impongono ΣFₓ = 0, ΣFᵧ = 0 e, se trasmette coppie, ΣM = 0. Le incognite d’asta sono lo sforzo normale N_AB = N(0) e le coppie di estremità W_AB = −M(0) e W_BA = M(L), positive se antiorarie sull’asta. Agli estremi incernierati il momento vale zero. Ogni pattino o carrello interno aggiunge l’equazione che annulla la forza trasmessa lungo lo scorrimento.':
+        'For every node ΣFₓ = 0, ΣFᵧ = 0 and, if it carries couples, ΣM = 0. The member unknowns are the axial force N_AB = N(0) and the end couples W_AB = −M(0) and W_BA = M(L), positive when anticlockwise on the member. At hinged ends the moment is zero. Every slider or internal roller adds the equation that cancels the force passed along the sliding direction.',
+    'p e q sono qui le componenti del carico distribuito lungo l’asta e di traverso. Il momento locale è positivo con fibre tese a destra andando dal primo al secondo nodo.':
+        'Here p and q are the components of the distributed load along the member and across it. The local moment is positive with the fibres in tension on the right, going from the first to the second node.',
+    'Sistema assemblato': 'Assembled system',
+    '{0} equazioni indipendenti e {1} incognite. Grado di iperstaticità {2}.':
+        '{0} independent equations and {1} unknowns. Degree of static indeterminacy {2}.',
+    'Per il corpo libero si fissano tre moti rigidi di riferimento. Le tre reazioni ausiliarie, indicate con *, sono nulle.':
+        'For the free body three reference rigid motions are fixed. The three auxiliary reactions, marked with *, are zero.',
+    'Equazione': 'Equation',
+    'Termine noto': 'Known term',
+    'scorrimento in': 'sliding at',
+    'Soluzioni dei sistemi statici': 'Solutions of the static systems',
+    'Principale: carichi reali con X = 0. In ogni servizio si annullano i carichi reali e si assegna +1 alla corrispondente incognita.':
+        'Primary: real loads with X = 0. In every unit-load structure the real loads are removed and +1 is given to its unknown.',
+    'Incognita': 'Unknown',
+    'Le equazioni di equilibrio determinano tutte le reazioni e le azioni interne. La struttura principale coincide con quella finale.':
+        'The equilibrium equations give all the reactions and internal forces. The primary structure is the final one.',
+    // Results: virtual work
+    'Schema di calcolo iperstatico': 'Released structure for the calculation',
+    'Libera la traslazione orizzontale del nodo {0}.': 'Release the horizontal translation of node {0}.',
+    'Libera la traslazione verticale del nodo {0}.': 'Release the vertical translation of node {0}.',
+    'Libera la rotazione del nodo {0}.': 'Release the rotation of node {0}.',
+    'Rimuovi la biella {0} e sostituiscila con il suo sforzo normale.': 'Remove bar {0} and replace it with its axial force.',
+    'Consenti uno scorrimento assiale all’origine dell’asta {0}.': 'Allow an axial sliding at the start of member {0}.',
+    'Scollega la molla rotazionale e lascia una cerniera all’estremo {0} dell’asta {1}.':
+        'Disconnect the rotational spring and leave a hinge at end {0} of member {1}.',
+    'Inserisci una cerniera all’estremo {0} dell’asta {1}.': 'Insert a hinge at end {0} of member {1}.',
+    'flessione da carichi assegnati': 'bending due to the given loads',
+    'flessione da iperstatica': 'bending due to the redundant',
+    'Il lavoro virtuale del servizio misura lo spostamento relativo lungo il rilascio, che nella struttura reale è nullo: δ_o + Σ f X = 0.':
+        'The virtual work of the unit-load structure measures the relative displacement at the release, which is zero in the real structure: δ_o + Σ f X = 0.',
+    'Deformabilità assiale e flessionale attive.': 'Axial and bending deformability are both on.',
+    'Si trascura la deformabilità assiale elastica.': 'Elastic axial deformability is neglected.',
+    'I momenti sono positivi con fibre tese a destra percorrendo l’asta nel verso della freccia →, e l’ascissa x parte dalla prima lettera.':
+        'Moments are positive with the fibres in tension on the right when going along the member in the direction of the arrow →, and the abscissa x starts at the first letter.',
+    'Quadro contributi PLV per iperstatica': 'Virtual work table for the redundant',
+    'elongazione asta': 'member elongation',
+    'deformabilità assiale': 'axial deformability',
+    'molla asta': 'member spring',
+    'molla del vincolo': 'support spring',
+    'cedimento nodo': 'node settlement',
+    'totali': 'totals',
+    'iperstatica': 'redundant',
+    'Sviluppi di calcolo iperstatica': 'Worked integrals for the redundant',
+    'Soluzione e sovrapposizione': 'Solution and superposition',
+    'Per ciascuna azione S ∈ {N, T, M} il diagramma finale si ottiene da S = S_o + Σ X S_x.':
+        'For each internal force S ∈ {N, T, M} the final diagram is S = S_o + Σ X S_x.',
+    // Results: cross-section
+    'Sezione {0} della trave {1}': 'Section {0} of beam {1}',
+    'Azioni interne dal diagramma finale, con b = {0} mm e F = {1} N. Il lembo inferiore della sezione è sul lato tratteggiato, a destra andando da {2} a {3}. La quota y parte dal lembo inferiore, u e v sono gli assi baricentrici.':
+        'Internal forces from the final diagram, with b = {0} mm and F = {1} N. The lower edge of the section lies on the dashed side, on the right going from {2} to {3}. The height y starts at the lower edge, u and v are the centroidal axes.',
+    'Sezione con assi baricentrici ed ellisse d’inerzia': 'Section with centroidal axes and ellipse of inertia',
+    'σ_m è la tensione normale di massimo valore assoluto, nel punto di quota y_m. Nel punto * di quota y_c si calcolano σ_c, τ_c e la tensione di von Mises σ_o. S* è il momento statico rispetto all’asse u della parte di sezione oltre la corda per *.':
+        'σ_m is the normal stress of largest absolute value, at the point of height y_m. At the point * of height y_c the check gives σ_c, τ_c and the von Mises stress σ_o. S* is the first moment about the u axis of the part of the section beyond the chord through *.'
+  };
+  const languages = {it: 'Italiano', en: 'English'};
+  const missing = new Set();
+  let lang = 'it';
+  try {
+    const saved = localStorage.getItem('trusssolver-language');
+    if (Object.hasOwn(languages, saved))
+      lang = saved;
+  } catch {
+    // No storage: the page starts in Italian.
+  }
+  // Text in the current language, with {0}, {1}, … replaced by the given values.
+  function t(text, ...values) {
+    let out = text;
+    if (lang === 'en') {
+      if (Object.hasOwn(en, text))
+        out = en[text];
+      else
+        missing.add(text);
+    }
+    return values.length ? out.replace(/\{(\d)\}/g, (_, i) => values[i]) : out;
+  }
+  function use(code) {
+    if (!Object.hasOwn(languages, code))
+      return;
+    lang = code;
+    try {
+      localStorage.setItem('trusssolver-language', code);
+    } catch {
+      // The choice lasts until the page is closed.
+    }
+  }
+  return {
+    t, use, languages, missing, entries: en,
+    get lang() { return lang; },
+    get locale() { return lang === 'en' ? 'en-US' : 'it-IT'; }
+  };
+})();
+if (typeof module !== 'undefined')
+  module.exports = I18n;
+
+</script><script>
+/* Plane frames by the force method, in units of F, b and EJ. All element forces use one i → j axis. */
+const Mechanics = (() => {
+  const zeros = n => Array(n).fill(0);
+  const finite = value => typeof value === 'number' && Number.isFinite(value);
+  const fail = message => {
+    throw new Error(message);
+  };
+  // Restrained components of each support: 0 = H, 1 = V, 2 = W. A double pendulum (slider)
+  // blocks the rotation and one translation.
+  const supportAxes =
+      {free: [], pin: [0, 1], rollerY: [1], rollerX: [0], sliderY: [1, 2], sliderX: [0, 2], fixed: [0, 1, 2]};
+  // Free relative translation of a member end: along the member, across it or along an inclined plane.
+  const slideModes = {'': () => null, axis: (c, s) => [c, s], normal: (c, s) => [-s, c], incl: () => null};
+  const axis = ['H', 'V', 'W'];
+  const unit = ['F', 'F', 'Fb'];
+  function geometry(model) {
+    const {nodes, members} = model;
+    if (!Array.isArray(nodes) || !Array.isArray(members) || !members.length)
+      fail('Disegna almeno un’asta fra due nodi.');
+    if (nodes.length > 120 || members.length > 200)
+      fail('Il limite del banco è di 120 nodi e 200 aste.');
+    const indices = new Map();
+    for (const [i, n] of nodes.entries()) {
+      if (typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,14}$/.test(n.id) || indices.has(n.id))
+        fail('Gli identificativi dei nodi devono essere univoci e alfanumerici.');
+      if (![n.x, n.y, n.fx, n.fy, n.m].every(finite) || !Object.hasOwn(supportAxes, n.support))
+        fail('Controlla coordinate, vincoli e carichi nodali.');
+      if (![n.kx, n.ky, n.kr].every(k => k === undefined || (finite(k) && k >= 0)))
+        fail('Le molle dei vincoli richiedono rigidezze positive. Il valore 0 indica un vincolo rigido.');
+      const settled = [n.ux, n.uy, n.ur].map(u => u ?? 0);
+      if (!settled.every(finite) || settled.some((u, d) => u && !supportAxes[n.support].includes(d)))
+        fail('Un cedimento si assegna solo lungo una componente vincolata del nodo.');
+      indices.set(n.id, i);
+    }
+    const pairs = new Set();
+    const elements = members.map(e => {
+      const i = indices.get(e.a), j = indices.get(e.b);
+      if (i === undefined || j === undefined || i === j)
+        fail('Ogni asta richiede due nodi distinti.');
+      const key = [i, j].sort().join('/');
+      if (pairs.has(key))
+        fail('Due aste collegano la stessa coppia di nodi.');
+      pairs.add(key);
+      const dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y, L = Math.hypot(dx, dy);
+      if (L < 1e-8)
+        fail('Un’asta ha lunghezza nulla.');
+      if (!['beam', 'bar'].includes(e.type) || ![e.ea, e.ei, e.qx, e.qy, e.eps, e.kappa].every(finite) ||
+          e.ea <= 0 || e.ei <= 0)
+        fail('Controlla carichi, deformazioni e rigidezze positive delle aste.');
+      for (const [k, pin] of [[e.springI ?? 0, e.hi], [e.springJ ?? 0, e.hj]]) {
+        if (!finite(k) || k < 0 || (k > 0 && (pin || e.type === 'bar')))
+          fail('Una molla rotazionale richiede un estremo di trave senza cerniera e rigidezza positiva.');
+      }
+      if (e.type === 'bar' && (e.qx || e.qy || e.kappa))
+        fail('La biella ammette carichi solo ai nodi e deformazione iniziale assiale.');
+      const c = dx / L, s = dy / L;
+      // Loads applied to the member side of each end connection: [H, V, W] at i and at j.
+      const endLoads = [[e.fxI, e.fyI, e.mI], [e.fxJ, e.fyJ, e.mJ]].map(load => load.map(value => value ?? 0));
+      if (!endLoads.flat().every(finite) || (e.type === 'bar' && endLoads.flat().some(Boolean)))
+        fail('I carichi di estremità si assegnano alle travi con valori numerici.');
+      // Unit vector along which an end may slide with respect to its node, or null.
+      const sliding = (mode = '', sx, sy) => {
+        if (!Object.hasOwn(slideModes, mode) || (mode && e.type === 'bar'))
+          fail('Pattini e carrelli interni si assegnano agli estremi delle travi.');
+        if (mode !== 'incl')
+          return slideModes[mode](c, s);
+        const norm = Math.hypot(sx, sy);
+        if (!finite(norm) || norm < 1e-9)
+          fail('Il piano di scorrimento inclinato richiede una direzione non nulla.');
+        return [sx / norm, sy / norm];
+      };
+      return {
+        ...e, i, j, L, c, s, name: e.a + '–' + e.b, key: e.a + '/' + e.b, endLoads,
+        slides: [sliding(e.slideI, e.slideIdx, e.slideIdy), sliding(e.slideJ, e.slideJdx, e.slideJdy)]
+      };
+    });
+    const connected = new Set([0]);
+    for (let k = 0; k < nodes.length; k++)
+      for (const e of elements) {
+        if (connected.has(e.i) || connected.has(e.j)) {
+          connected.add(e.i);
+          connected.add(e.j);
+        }
+      }
+    if (connected.size !== nodes.length)
+      fail('Collega tutti i nodi in una sola struttura.');
+    return elements;
+  }
+
+  // Gauss–Jordan elimination with prescribed column priority. Extra RHS columns
+  // undergo the same row operations and directly give the particular solution.
+  function reduce(matrix, count) {
+    const rows = matrix.map(row => {
+      const scale = Math.max(...row.slice(0, count).map(Math.abs)) || 1;
+      return row.map(x => x / scale);
+    });
+    const pivots = [];
+    for (let col = 0; col < count && pivots.length < rows.length; col++) {
+      const k = pivots.length;
+      let p = k;
+      for (let r = k + 1; r < rows.length; r++)
+        if (Math.abs(rows[r][col]) > Math.abs(rows[p][col]))
+          p = r;
+      if (Math.abs(rows[p][col]) < 1e-10)
+        continue;
+      [rows[k], rows[p]] = [rows[p], rows[k]];
+      const divisor = rows[k][col];
+      rows[k] = rows[k].map(v => v / divisor);
+      for (let r = 0; r < rows.length; r++)
+        if (r !== k) {
+          const f = rows[r][col];
+          if (f)
+            rows[r] = rows[r].map((v, j) => v - f * rows[k][j]);
+        }
+      pivots.push(col);
+    }
+    return {rows, pivots};
+  }
+  function field(element, forces, real) {
+    const {L, c, s} = element;
+    const px = real ? c * element.qx + s * element.qy : 0;
+    const py = real ? -s * element.qx + c * element.qy : 0;
+    const t = (forces.mj - forces.mi) / L - py * L / 2;
+    return {N: [forces.n, -px], T: [t, py], M: [forces.mi, t, py / 2]};
+  }
+  const evaluate = (poly, x) => poly.reduceRight((acc, coefficient) => acc * x + coefficient, 0);
+  function integral(p, q, L) {
+    let v = 0;
+    p.forEach((a, i) => q.forEach((b, j) => {
+      v += a * b * L ** (i + j + 1) / (i + j + 1);
+    }));
+    return v;
+  }
+  function solve(model) {
+    const elements = geometry(model), {nodes} = model;
+    // Rows: three equilibrium equations per node, then one equation per sliding release.
+    const descriptors = [], loads = nodes.flatMap(n => [n.fx, n.fy, n.m]);
+    const rowLabels = nodes.flatMap(n => ['ΣFx', 'ΣFy', 'ΣM'].map(t => n.id + ' · ' + t));
+    const entry = (d, terms) => descriptors.push({...d, terms});
+    for (const [k, e] of elements.entries()) {
+      const {i, j, c, s, L} = e;
+      const px = c * e.qx + s * e.qy, py = -s * e.qx + c * e.qy;
+      // Coefficients of N, M(0) and M(L) in the rows. Each row equates minus the
+      // forces that the unknowns apply to a node with the known loads on it.
+      const basic = {
+        n: [[3 * i, -c], [3 * i + 1, -s], [3 * j, c], [3 * j + 1, s]],
+        mi: [[3 * i, s / L], [3 * i + 1, -c / L], [3 * j, -s / L], [3 * j + 1, c / L], [3 * i + 2, -1]],
+        mj: [[3 * i, -s / L], [3 * i + 1, c / L], [3 * j, s / L], [3 * j + 1, -c / L], [3 * j + 2, 1]]
+      };
+      // Shear at the first end when the end moments vanish, under the uniform load.
+      const v = -py * L / 2;
+      e.slides.forEach((d, end) => {
+        if (!d)
+          return;
+        // The force passed to the node has no component along the sliding direction.
+        // At i it is N t − T(0) n, at j it is −N(L) t + T(L) n.
+        const td = c * d[0] + s * d[1], nd = -s * d[0] + c * d[1], sign = end ? -1 : 1;
+        // A load on the member side of the connection passes through it as well.
+        const [fx, fy] = e.endLoads[end], row = loads.length;
+        rowLabels.push(e.name + ' · scorrimento in ' + (end ? e.b : e.a));
+        loads.push(v * nd - (end ? px * L * td : 0) - fx * d[0] - fy * d[1]);
+        basic.n.push([row, sign * td]);
+        basic.mi.push([row, sign * nd / L]);
+        basic.mj.push([row, -sign * nd / L]);
+      });
+      // W_ab is the couple that the node applies to end a of member ab, positive counter-clockwise.
+      // It equals −M(0) at the first end and +M(L) at the second one.
+      const member = (kind, label, terms) =>
+          entry({kind, k, id: e.key + '/' + kind, label, unit: kind === 'n' ? 'F' : 'Fb'}, terms);
+      member('n', 'N_' + e.a + e.b, basic.n);
+      // At a hinged end the moment balances the couple applied on the member side.
+      e.hinged = {mi: -e.endLoads[0][2], mj: e.endLoads[1][2]};
+      if (e.type === 'beam') {
+        if (!e.hi)
+          member('mi', 'W_' + e.a + e.b, basic.mi.map(([r, value]) => [r, -value]));
+        if (!e.hj)
+          member('mj', 'W_' + e.b + e.a, basic.mj);
+        for (const kind of ['mi', 'mj'])
+          if (kind === 'mi' ? e.hi : e.hj)
+            for (const [r, value] of basic[kind])
+              loads[r] -= value * e.hinged[kind];
+      }
+      // End loads reach the node through the connection.
+      [i, j].forEach((n, end) => e.endLoads[end].forEach((value, d) => {
+        loads[3 * n + d] += value;
+      }));
+      // Known end actions for zero basic forces, under a uniform global load.
+      loads[3 * i] += s * v;
+      loads[3 * i + 1] -= c * v;
+      loads[3 * j] += c * px * L + s * v;
+      loads[3 * j + 1] += s * px * L - c * v;
+    }
+    const floating = nodes.every(n => n.support === 'free');
+    let gauge;
+    if (floating) {
+      // Remove only the three rigid-body modes. Artificial reactions must vanish.
+      const a = nodes[0];
+      let far = 1;
+      nodes.forEach((n, i) => {
+        if (Math.hypot(n.x - a.x, n.y - a.y) > Math.hypot(nodes[far].x - a.x, nodes[far].y - a.y))
+          far = i;
+      });
+      gauge = [[0, 0], [0, 1], [far, Math.abs(nodes[far].x - a.x) > Math.abs(nodes[far].y - a.y) ? 1 : 0]];
+    }
+    function reaction(i, d, artificial) {
+      const name = axis[d] + '_' + nodes[i].id;
+      entry(
+          {kind: 'r', k: i, d, id: 'r/' + nodes[i].id + '/' + d, label: name, unit: unit[d], artificial},
+          [[3 * i + d, -1]]);
+    }
+    nodes.forEach((n, i) => supportAxes[n.support].forEach(d => reaction(i, d, false)));
+    for (const [i, d] of gauge || [])
+      reaction(i, d, true);
+    const requested = model.release || '';
+    if (requested && !descriptors.some(v => v.id === requested && !v.artificial))
+      fail('Il rilascio scelto non appartiene più al modello.');
+    const priority = v => v.artificial ? -1 : v.id === requested ? 3 : v.kind === 'r' ? 2 : 0;
+    descriptors.sort((a, b) => priority(a) - priority(b));
+    for (const d of descriptors) {
+      d.col = zeros(loads.length);
+      for (const [r, value] of d.terms)
+        d.col[r] += value;
+    }
+    const count = descriptors.length, equations = [], labels = [];
+    for (let r = 0; r < loads.length; r++) {
+      const row = descriptors.map(v => v.col[r]);
+      if (r < 3 * nodes.length && r % 3 === 2 && row.every(v => v === 0)) {
+        if (Math.abs(loads[r]) > 1e-12)
+          fail('Una coppia agisce su un nodo con sole cerniere.');
+        continue;
+      }
+      equations.push([...row, loads[r]]);
+      labels.push(rowLabels[r]);
+    }
+    const {rows, pivots} = reduce(equations, count);
+    if (pivots.length < rows.length)
+      fail('Struttura labile. Verifica vincoli, cerniere e collegamenti.');
+    const free = descriptors.map((_, j) => j).filter(j => !pivots.includes(j));
+    if (requested && !free.some(j => descriptors[j].id === requested))
+      fail('Questo rilascio produce un meccanismo. Scegli un’altra incognita o la selezione automatica.');
+    const base = zeros(count);
+    pivots.forEach((j, r) => {
+      base[j] = rows[r][count];
+    });
+    const services = free.map(j => {
+      const v = zeros(count);
+      v[j] = 1;
+      pivots.forEach((p, r) => {
+        v[p] = -rows[r][j];
+      });
+      return v;
+    });
+    if (floating &&
+        descriptors.some(
+            (d, j) => d.artificial && Math.abs(base[j]) > 1e-8 * Math.max(1, ...loads.map(Math.abs))))
+      fail(
+          'Corpo libero con carichi non autoequilibrati. Verifica risultante e momento dei carichi o aggiungi i vincoli.');
+    function state(vector, real) {
+      const end = elements.map(e => ({
+        n: 0,
+        mi: real && e.type === 'beam' && e.hi ? e.hinged.mi : 0,
+        mj: real && e.type === 'beam' && e.hj ? e.hinged.mj : 0
+      }));
+      descriptors.forEach((d, j) => {
+        if (d.kind !== 'r')
+          end[d.k][d.kind] = d.kind === 'mi' ? -vector[j] : vector[j];
+      });
+      return {vector, end, fields: elements.map((e, k) => field(e, end[k], real))};
+    }
+    const primary = state(base, true), service = services.map(v => state(v, false));
+    function work(u, v, initial) {
+      return elements.map((e, k) => {
+        const a = u.fields[k], b = v.fields[k];
+        const bend = integral(a.M, b.M, e.L) / e.ei;
+        const axial = model.axial ? integral(a.N, b.N, e.L) / e.ea : 0;
+        const imposed = initial ? integral(a.N, [e.eps], e.L) + integral(a.M, [e.kappa], e.L) : 0;
+        let spring = 0;
+        if (e.springI)
+          spring += u.end[k].mi * v.end[k].mi / e.springI;
+        if (e.springJ)
+          spring += u.end[k].mj * v.end[k].mj / e.springJ;
+        return {bend, axial, imposed, spring, total: bend + axial + imposed + spring};
+      });
+    }
+    // Elastic supports: the node moves by −R/k, so the work of the virtual reaction adds R'R/k.
+    // Imposed settlements: the virtual reaction works on the given displacement, which adds −R'u.
+    function supportWork(u, v, initial) {
+      return descriptors.flatMap((d, j) => {
+        if (d.kind !== 'r' || d.artificial)
+          return [];
+        const n = nodes[d.k], k = [n.kx, n.ky, n.kr][d.d] || 0, moved = [n.ux, n.uy, n.ur][d.d] || 0;
+        if (!k && !moved)
+          return [];
+        const spring = k ? u.vector[j] * v.vector[j] / k : 0, settle = initial ? -u.vector[j] * moved : 0;
+        return [{label: d.label, node: n.id, stiffness: k, moved, spring, settle, total: spring + settle}];
+      });
+    }
+    const sum = terms => terms.reduce((s, t) => s + t.total, 0);
+    const work0 = service.map(u => work(u, primary, true));
+    const workX = service.map(u => service.map(v => work(u, v, false)));
+    const support0 = service.map(u => supportWork(u, primary, true));
+    const supportX = service.map(u => service.map(v => supportWork(u, v, false)));
+    const delta = work0.map((terms, i) => sum(terms) + sum(support0[i]));
+    const flexibility = workX.map((row, i) => row.map((terms, j) => sum(terms) + sum(supportX[i][j])));
+    const system = flexibility.map((row, i) => [...row, -delta[i]]);
+    const solution = reduce(system, free.length);
+    if (solution.pivots.length !== free.length)
+      fail('Compatibilità singolare. Attiva la deformabilità assiale e verifica le rigidezze.');
+    const X = solution.rows.map(row => row[free.length]);
+    const final = state(base.map((v, j) => services.reduce((a, s, i) => a + s[j] * X[i], v)), true);
+    if (![...final.vector, ...delta, ...flexibility.flat()].every(finite))
+      fail('Calcolo fuori scala. Controlla unità e valori inseriti.');
+    return {
+      elements,
+      descriptors,
+      equations,
+      rowLabels: labels,
+      free,
+      primary,
+      service,
+      final,
+      delta,
+      flexibility,
+      work0,
+      workX,
+      support0,
+      supportX,
+      X,
+      floating
+    };
+  }
+  // World unit vector along which end 0 or 1 of a model member slides, for a member directed along (c, s).
+  function slideDirection(member, end, c, s) {
+    const mode = (end ? member.slideJ : member.slideI) || '';
+    if (member.type === 'bar' || !Object.hasOwn(slideModes, mode) || !mode)
+      return null;
+    if (mode !== 'incl')
+      return slideModes[mode](c, s);
+    const dx = end ? member.slideJdx : member.slideIdx, dy = end ? member.slideJdy : member.slideIdy;
+    const norm = Math.hypot(dx, dy);
+    return finite(norm) && norm > 1e-9 ? [dx / norm, dy / norm] : null;
+  }
+  return {solve, evaluate, integral, supportAxes, slideDirection};
+})();
+if (typeof module !== 'undefined')
+  module.exports = Mechanics;
+
+</script><script>
+// Models are written in the units of the exam sheets: lengths in b, forces in F,
+// couples in W = Fb, distributed loads in q = F/b and stiffnesses in EJ.
+const Models = (() => {
+  const node = (id, x, y, support = 'free', loads = {}) =>
+      ({id, x, y, support, fx: 0, fy: 0, m: 0, ...loads});
+  // An a → b member is named ab on the sheets. Its dashed side is on the right of that direction.
+  const beam = (a, b, data = {}) => ({
+    a,
+    b,
+    type: 'beam',
+    fiberSide: 'right',
+    hi: false,
+    hj: false,
+    ea: 1000,
+    ei: 1,
+    qx: 0,
+    qy: 0,
+    eps: 0,
+    kappa: 0,
+    ...data
+  });
+  // Gives a node the letter it has on the exam sheet. Members, the chosen unknown and the section
+  // follow the new name. Returns a message when the name cannot be used.
+  function renameNode(model, from, to) {
+    if (!/^[A-Za-z0-9_-]{1,14}$/.test(to))
+      return 'Il nome usa da 1 a 14 lettere o cifre, senza spazi.';
+    if (to === from)
+      return '';
+    if (model.nodes.some(n => n.id === to))
+      return 'Esiste già un nodo con questo nome.';
+    const node = model.nodes.find(n => n.id === from);
+    if (!node)
+      return 'Nodo non trovato.';
+    const swap = id => id === from ? to : id;
+    node.id = to;
+    for (const e of model.members)
+      Object.assign(e, {a: swap(e.a), b: swap(e.b)});
+    // Unknowns are named r/node/component for reactions and a/b/kind for member actions.
+    const parts = (model.release || '').split('/');
+    if (parts.length === 3)
+      model.release = (parts[0] === 'r' ? ['r', swap(parts[1]), parts[2]] : [swap(parts[0]), swap(parts[1]), parts[2]]).join('/');
+    if (model.section)
+      Object.assign(model.section, {from: swap(model.section.from), to: swap(model.section.to), at: swap(model.section.at)});
+    return '';
+  }
+  const firstExam = {
+    title: 'Tema 1 · Telaio con biella AB',
+    ref: {b: 480, F: 1500},
+    // Section of beam HF at H, lower edge on the dashed side: width profile in mm and quota of point *.
+    section: {from: 'H', to: 'F', at: 'H', cut: 15, profile: [[0, 21], [14, 21], [14, 7], [50, 7], [50, 49], [63, 49]]},
+    grid: 1 / 2,
+    axial: false,
+    // W_AE, the couple that node A applies to the end A of member AE.
+    release: 'A/E/mi',
+    nodes: [
+      node('E', 0, 0, 'free', {fx: 2}), node('F', 2, 0), node('A', 0, 2, 'free', {fx: -3}),
+      node('B', 2, 2), node('C', 0, 4), node('D', 1, 4), node('G', 2, 4, 'free', {fx: 1}),
+      node('H', 1, 0, 'free', {m: 5})
+    ],
+    members: [
+      beam('A', 'B', {type: 'bar', eps: -1}), beam('C', 'D', {hj: true}), beam('A', 'E', {hj: true}),
+      beam('C', 'A'), beam('B', 'F', {hj: true}), beam('G', 'B'), beam('H', 'F'),
+      beam('D', 'G', {qy: -7}), beam('E', 'H', {qy: 7})
+    ]
+  };
+  // Tema 2: carrello interno su piano inclinato in B, molla rotazionale in F, carichi su un lato del nodo.
+  const inclinedRoller = {
+    title: 'Tema 2 · Carrello inclinato e molla rotazionale',
+    ref: {b: 510, F: 5610},
+    section: {from: 'D', to: 'E', at: 'E', cut: 13,
+              profile: [[0, 24], [12, 24], [12, 12], [35, 12], [35, 48], [48, 48], [54, 0]]},
+    grid: 1 / 2,
+    axial: false,
+    release: 'F/D/mi',
+    nodes: [
+      node('E', 0, 2, 'rollerX'), node('G', 1, 2), node('B', 2, 2), node('D', 0, 1, 'rollerX'),
+      node('A', 2, 1, 'free', {m: -1}), node('F', 0, 0), node('C', 2, 0, 'rollerY')
+    ],
+    members: [
+      beam('A', 'B', {fxJ: -1}), beam('C', 'A', {hi: true, eps: -1, fxI: -1}), beam('D', 'E', {hi: true}),
+      beam('F', 'D', {hj: true, springI: 3}), beam('G', 'E'),
+      beam('B', 'G', {qy: -1, hi: true, slideI: 'incl', slideIdx: 1, slideIdy: 1}), beam('A', 'D', {hj: true}),
+      beam('C', 'F', {hi: true})
+    ]
+  };
+  // Tema 11: pattini interni in C e in G, carico V_CB sul lato dell'asta, molla rotazionale in A.
+  const internalSliders = {
+    title: 'Tema 11 · Pattini interni e carico su un lato',
+    ref: {b: 420, F: 780},
+    section: {from: 'C', to: 'H', at: 'H', cut: 9, profile: [[0, 18], [5, 18], [5, 6], [48, 6], [48, 42], [53, 42]]},
+    grid: 1 / 2,
+    axial: false,
+    release: 'A/D/mi',
+    nodes: [
+      node('A', 0, 2), node('B', 2, 2), node('C', 3, 2), node('D', 0, 1, 'rollerX'), node('E', 2, 1),
+      node('F', 1, 0, 'pin'), node('G', 2, 0), node('H', 3, 0)
+    ],
+    members: [
+      beam('A', 'B', {qy: -1, springI: 4, hj: true}), beam('B', 'C', {hi: true, fyJ: -1}),
+      beam('D', 'E', {mI: -1}), beam('F', 'G'), beam('G', 'H'), beam('A', 'D'),
+      beam('B', 'E', {type: 'bar', eps: -1}), beam('C', 'H', {slideI: 'axis'}), beam('E', 'G', {qx: 1, slideJ: 'normal'})
+    ]
+  };
+  // Tema 8: doppio pendolo a terra in D, carrello con molla traslazionale in E, asta inclinata AB.
+  const springSupport = {
+    title: 'Tema 8 · Doppio pendolo e molla traslazionale',
+    ref: {b: 250, F: 1240},
+    section: {from: 'G', to: 'H', at: 'H', cut: 40, profile: [[0, 42], [12, 42], [12, 6], [41, 6], [41, 18], [53, 18]]},
+    grid: 1,
+    axial: false,
+    release: 'B/C/mi',
+    nodes: [
+      node('A', 0, 3, 'rollerY'), node('B', 4, 0), node('C', 6, 0), node('D', 8, 0, 'sliderY'),
+      node('E', 10, 0, 'rollerX', {kx: 4}), node('F', 6, 5, 'free', {m: -1}), node('G', 8, 5), node('H', 10, 5)
+    ],
+    members: [
+      beam('A', 'B', {kappa: -1, fxI: 1}), beam('B', 'C'), beam('C', 'D'), beam('D', 'E', {hj: true}),
+      beam('F', 'C', {hj: true}), beam('F', 'G', {hj: true}), beam('G', 'H'), beam('H', 'E', {qx: -1, hj: true})
+    ]
+  };
+  // Tema 13: cedimento verticale imposto in I, carrello interno in F, asta inclinata FE lunga √5 b.
+  const settlement = {
+    title: 'Tema 13 · Cedimento imposto e asta inclinata',
+    ref: {b: 340, F: 460},
+    section: {from: 'B', to: 'G', at: 'G', cut: 8, profile: [[0, 18], [6, 18], [6, 6], [48, 6], [48, 42], [54, 42]]},
+    grid: 1,
+    axial: false,
+    release: 'r/G/1',
+    nodes: [
+      node('A', 0, 1, 'free', {fy: 2}), node('B', 2, 1), node('C', 2, 2), node('D', 4, 2), node('E', 6, 2),
+      node('F', 4, 1), node('G', 2, 0, 'rollerY'), node('H', 4, 0, 'rollerX', {m: 1}),
+      node('I', 6, 1, 'pin', {uy: 3})
+    ],
+    members: [
+      beam('A', 'B'), beam('B', 'C', {qx: 5, hi: true}), beam('C', 'D'), beam('D', 'E'),
+      beam('F', 'E', {hi: true, slideI: 'incl', slideIdx: 1, slideIdy: 0}), beam('B', 'G'),
+      beam('G', 'H', {kappa: 4}), beam('H', 'F'), beam('F', 'I')
+    ]
+  };
+  // Frame from the photograph. Dimensions and loads are normalized by b and F.
+  const photographedFrame = {
+    title: 'Telaio con diagonale AB e molla in I',
+    ref: {b: 550, F: 2510},
+    note: 'Il modello assume rigidezza flessionale EJ uniforme e curvatura impressa θ su HF pari a −Fb/EJ. Il coefficiente della curvatura è da confermare sulla traccia.',
+    grid: 1 / 2,
+    axial: false,
+    release: 'I/G/mi',
+    nodes: [
+      node('H', 0, 0, 'pin'), node('F', 1, 0), node('I', 3, 0, 'rollerY'), node('G', 4, 0),
+      node('A', 1, 1, 'free', {fx: -1}), node('C', 2, 1, 'free', {fy: -1}),
+      node('D', 3, 1, 'free', {m: -1}), node('E', 4, 1, 'pin'), node('B', 3, 2)
+    ],
+    members: [
+      beam('A', 'B', {hj: true, slideJ: 'incl', slideJdx: 0, slideJdy: 1}),
+      beam('A', 'C', {hi: true}), beam('C', 'D', {slideJ: 'normal'}), beam('D', 'E', {hj: true}),
+      beam('A', 'F', {hj: true}), beam('B', 'D'), beam('G', 'E', {hj: true, qx: -1}),
+      beam('H', 'F', {hi: true, kappa: -1}), beam('F', 'I'), beam('I', 'G', {springI: 4, slideJ: 'axis'})
+    ]
+  };
+  return {node, beam, renameNode, examples: [firstExam, inclinedRoller, springSupport, internalSliders, settlement, photographedFrame]};
+})();
+if (typeof module !== 'undefined')
+  module.exports = Models;
+
+</script><script>
+// Display and input only. The solver and the JSON model always use numbers.
+const NumericDisplay = (() => {
+  // Italian writes decimals with a comma, English with a point.
+  let locale = 'it-IT', decimals = new Intl.NumberFormat(locale, {maximumSignificantDigits: 9, useGrouping: false});
+  function setLocale(tag) {
+    locale = tag;
+    decimals = new Intl.NumberFormat(locale, {maximumSignificantDigits: 9, useGrouping: false});
+    cache.clear();
+  }
+  const decimal = value => decimals.format(value === 0 ? 0 : value);
+  // A stored number as typed in a field, with the decimal mark of the language.
+  const plain = value => locale.startsWith('it') ? String(value).replace('.', ',') : String(value);
+
+  function decimalFraction(value) {
+    const [digits, power = '0'] = String(value).toLowerCase().split('e');
+    const places = (digits.split('.')[1] || '').length - Number(power);
+    let numerator = BigInt(digits.replace('.', ''));
+    if (places <= 0) return String(numerator * 10n ** BigInt(-places));
+    let denominator = 10n ** BigInt(places);
+    for (const factor of [2n, 5n]) {
+      while (denominator % factor === 0n && numerator % factor === 0n) {
+        numerator /= factor;
+        denominator /= factor;
+      }
+    }
+    return denominator === 1n ? String(numerator) : numerator + '/' + denominator;
+  }
+
+  // Convergents of the continued fraction of |value|. Returns the first one within the
+  // relative tolerance whose denominator does not exceed the limit, as [p, q], or null.
+  function ratio(value, tolerance, limit) {
+    const target = Math.abs(value);
+    let rest = target, p0 = 0, q0 = 1, p1 = 1, q1 = 0;
+    for (let i = 0; i < 64; i++) {
+      const a = Math.floor(rest), p = a * p1 + p0, q = a * q1 + q0;
+      if (!Number.isSafeInteger(p) || !Number.isSafeInteger(q) || q > limit) return null;
+      if (Math.abs(target - p / q) <= target * tolerance) return [p, q];
+      [p0, p1] = [p1, p];
+      [q0, q1] = [q1, q];
+      rest = 1 / (rest - a);
+    }
+    return null;
+  }
+
+  // Radicands of the irrational member lengths of the current model, such as 5 for √5 b.
+  // Results of such a model are sums a + c√n with rational a and c.
+  let radicands = [];
+  const cache = new Map();
+  function squareFree(n) {
+    for (let f = 2; f * f <= n; f++)
+      while (n % (f * f) === 0) n /= f * f;
+    return n;
+  }
+  function learn(model) {
+    const found = new Set(), nodes = new Map((model.nodes || []).map(n => [n.id, n]));
+    for (const e of model.members || []) {
+      const a = nodes.get(e.a), b = nodes.get(e.b);
+      if (!a || !b) continue;
+      const squared = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      if (!(squared > 0) || ratio(Math.sqrt(squared), 1e-12, 10000)) continue;
+      const r = ratio(squared, 1e-12, 10000);
+      if (r) found.add(squareFree(r[0] * r[1]));
+    }
+    const list = [...found].filter(n => n > 1 && n < 1e6).sort((p, q) => p - q);
+    if (list.join() !== radicands.join()) {
+      radicands = list;
+      cache.clear();
+    }
+    return radicands;
+  }
+  const quotient = (p, q) => q === 1 ? String(p) : p + '/' + q;
+  const rootTerm = (p, q, n) => (p === 1 ? '' : p) + '√' + n + (q === 1 ? '' : '/' + q);
+  // value = ±(p/q)√n, or a/d + (c/d)√n with small integers.
+  function withRoots(value) {
+    const target = Math.abs(value), sign = value < 0 ? '-' : '';
+    for (const n of radicands) {
+      const r = ratio(target / Math.sqrt(n), 1e-10, 5000);
+      if (r) return sign + rootTerm(r[0], r[1], n);
+    }
+    for (const n of radicands) {
+      const root = Math.sqrt(n);
+      for (let d = 1; d <= 96; d++) {
+        const x = value * d, reach = Math.min(400, Math.ceil(Math.abs(x) / root) + 40);
+        for (let c = -reach; c <= reach; c++) {
+          if (!c) continue;
+          const a = Math.round(x - c * root);
+          if (!a || Math.abs(a + c * root - x) > 1e-9 * Math.max(1, Math.abs(x))) continue;
+          const g = (u, v) => v ? g(v, u % v) : Math.abs(u);
+          const ga = g(a, d), gc = g(c, d);
+          return quotient(a / ga, d / ga) + (c < 0 ? '-' : '+') + rootTerm(Math.abs(c) / gc, d / gc, n);
+        }
+      }
+    }
+    return '';
+  }
+
+  function fraction(value, editable = false) {
+    if (!Number.isFinite(value)) return '—';
+    if (Number.isInteger(value)) return decimalFraction(value);
+    const sign = value < 0 ? '-' : '';
+    if (editable) {
+      const exact = ratio(value, 0, Number.MAX_SAFE_INTEGER);
+      return exact ? sign + quotient(...exact) : decimalFraction(value);
+    }
+    // Simple ratios survive the floating-point equilibrium solves.
+    const exact = ratio(value, 32 * Number.EPSILON, 1e6);
+    if (exact) return sign + quotient(...exact);
+    if (radicands.length) {
+      if (!cache.has(value)) cache.set(value, withRoots(value));
+      if (cache.get(value)) return cache.get(value);
+    }
+    // Prefer a short ratio. For other values express the rounded display precision as a fraction.
+    const close = ratio(value, 1e-9, 100000);
+    return close ? sign + quotient(...close) : decimalFraction(Number(value.toPrecision(9)));
+  }
+
+  const literal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+  function parse(text) {
+    const parts = text.trim().replace(/,/g, '.').split('/').map(s => s.trim());
+    if (parts.length > 2 || !parts.every(s => literal.test(s))) return NaN;
+    const [a, b = '1'] = parts;
+    const result = Number(a) / Number(b);
+    if (!Number.isFinite(result) || !Number.isFinite(Number(b)) || Number(b) === 0) return NaN;
+    return result;
+  }
+
+  return {
+    decimal, plain, setLocale, fraction: value => fraction(value), inputFraction: value => fraction(value, true), parse, learn,
+    get locale() { return locale; }
+  };
+})();
+
+</script><script>
+const Draft = (() => {
+  const ink = '#294448', green = '#007a68', rust = '#b85b2a', faint = '#8caaa0';
+  const esc = text => String(text).replace(
+      /[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+  const line = (x, y, u, v, stroke = ink, w = 1.5, extra = '') =>
+      `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${stroke}" stroke-width="${w}" ${extra}/>`;
+  const path = (d, stroke = ink, fill = 'none', w = 1.5, extra = '') => `<path d="${d}" stroke="${
+      stroke}" fill="${fill}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+  const circle = (x, y, r, stroke, fill, w = 1.5) =>
+      `<circle cx="${x}" cy="${y}" r="${r}" stroke="${stroke}" fill="${fill}" stroke-width="${w}"/>`;
+  const label = (x, y, txt, color = ink, size = 12, anchor = 'middle') => `<text x="${x}" y="${
+      y}" text-anchor="${anchor}" fill="${color}" font-family="ui-monospace,Menlo,monospace" font-size="${
+      size}" font-weight="550" paint-order="stroke" stroke="#fafcf9" stroke-width="3" stroke-linejoin="round">${
+      esc(txt)}</text>`;
+  function arrow(x, y, u, v, color, w = 1.6) {
+    const ang = Math.atan2(v - y, u - x), len = Math.min(6, Math.hypot(u - x, v - y) / 2),
+          a = Math.cos(ang) * len, b = Math.sin(ang) * len;
+    return line(x, y, u, v, color, w) +
+        path(`M ${u - a - b * .47} ${v - b + a * .47} L ${u} ${v} ${u - a + b * .47} ${v - b - a * .47}`,
+               color, 'none', w);
+  }
+  // The editor keeps room around the structure for supports, loads and dimension chains.
+  function viewport(nodes, width, height, roomy = false) {
+    const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+    if (!nodes.length) {
+      xs.push(-2, 4);
+      ys.push(-1, 3);
+    }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const [mx, my] = roomy ? [Math.min(210, width * .36), Math.min(190, height * .42)] : [130, 132];
+    const scale = Math.min((width - mx) / (x1 - x0 || 3), (height - my) / (y1 - y0 || 2));
+    return {
+      width,
+      height,
+      scale,
+      ox: width / 2 - (x0 + x1) * scale / 2 + (roomy ? 12 : 0),
+      oy: height / 2 + (y0 + y1) * scale / 2 + (roomy ? -10 : 5)
+    };
+  }
+  const pos = (n, v) => [v.ox + n.x * v.scale, v.oy - n.y * v.scale];
+  // External restraint drawn as on the exam sheets. axes lists the restrained components
+  // (0 = H, 1 = V, 2 = W), (ox, oy) points from the node towards the ground and central
+  // tells that the node itself is already drawn as a hinge.
+  function support(x, y, axes, ox, oy, central, spring = false) {
+    if (!axes.length)
+      return '';
+    const hatch = (at, half) => {
+      let lines = '';
+      for (let a = -half + 3; a <= half + 3; a += 5)
+        lines += line(a, at, a - 6, at + 7, green, 1);
+      return lines;
+    };
+    const plate = (at, half) => line(-half, at, half, at, green, 3, 'stroke-linecap="round"');
+    const turned = `<g transform="translate(${x} ${y}) rotate(${Math.atan2(oy, ox) * 180 / Math.PI - 90})">`;
+    const pin = central ? 0 : 5.5, hinge = central ? '' : circle(0, pin, 4.2, green, '#fff', 1.5);
+    if (axes.length === 3)
+      // Incastro.
+      return turned + plate(0, 14) + hatch(1.5, 14) + '</g>';
+    if (axes.includes(2) && axes.length === 2)
+      // Doppio pendolo: blocks the rotation and the translation towards the ground.
+      return turned + line(0, 0, 0, 7, green, 2.4) + plate(7, 10) + plate(13, 13) + hatch(14.5, 13) + '</g>';
+    if (axes.includes(2))
+      return label(x + ox * 24, y + oy * 24 + 4, 'W', green, 11);
+    if (axes.length === 2)
+      // Cerniera a terra.
+      return turned + line(0, pin + 4, 0, pin + 11, green, 2.4) + plate(pin + 11, 13) + hatch(pin + 12.5, 13) +
+          hinge + '</g>';
+    // Carrello, with a spring between its plate and the ground when the support is elastic.
+    const base = pin + 12.4, wall = spring ? base + 15 : base;
+    const coil = spring ? path(`M 0 ${base} ` + [1, 2, 3, 4, 5, 6].map(k => `L ${k % 2 ? 5 : -5} ${base + k * 2.1}`).join(' ') +
+        ` L 0 ${wall}`, green, 'none', 1.3) + plate(base, 9) : '';
+    return turned + circle(-3.7, pin + 7.6, 3.2, green, '#fff', 1.3) + circle(3.7, pin + 7.6, 3.2, green, '#fff', 1.3) +
+        coil + plate(wall, 13) + hatch(wall + 1.5, 13) + hinge + '</g>';
+  }
+  // Sliding connection between a member end and its node. (mx, my) points from the node
+  // into the member and (dx, dy) is the free sliding direction, both in screen axes.
+  function connection(px, py, mx, my, hinge, dx, dy) {
+    const paper = '#fafcf9', along = Math.abs(dx * mx + dy * my) > .92;
+    const nx = -my, ny = mx, at = (a, b) => [px + mx * a + nx * b, py + my * a + ny * b];
+    const seg = (p, q, stroke = green, w = 2.6) => line(...p, ...q, stroke, w, 'stroke-linecap="round"');
+    const wheel = p => circle(...p, 3.2, green, '#fff', 1.3), pin = p => circle(...p, 4.4, green, '#fff', 1.5);
+    if (hinge && along)
+      // Roller sliding along the member: its end runs on a guide parallel to the axis.
+      return seg(at(-3, 11.5), at(25, 11.5)) + wheel(at(5, 7)) + wheel(at(17, 7)) + pin(at(11, 0));
+    if (hinge) {
+      // Roller: a pin on the member end and two wheels on the sliding plane of the node.
+      const on = (a, k) => [px + mx * a + k * dx, py + my * a + k * dy];
+      return seg(at(0, 0), at(15, 0), paper, 6) + seg(on(0, -14), on(0, 14)) + wheel(on(5, -5.2)) +
+          wheel(on(5, 5.2)) + pin(at(13.5, 0));
+    }
+    if (along)
+      // Slider along the member: a U-shaped sleeve around its end.
+      return seg(at(0, -8.5), at(0, 8.5)) + seg(at(0, -8.5), at(13, -8.5)) + seg(at(0, 8.5), at(13, 8.5));
+    // Slider: two plates parallel to the sliding direction.
+    const plate = a => seg([px + mx * a - dx * 11, py + my * a - dy * 11], [px + mx * a + dx * 11, py + my * a + dy * 11], green, 2.8);
+    return seg(at(6, 0), at(12, 0), paper, 6) + plate(6) + plate(12);
+  }
+  function pointLoad(x, y, fx, fy, caption, outgoing=false) {
+    const norm = Math.hypot(fx, fy);
+    if (!norm)
+      return '';
+    const c = fx / norm, s = -fy / norm;
+    if(outgoing) return arrow(x+c*7,y+s*7,x+c*43,y+s*43,rust,2)+label(x+c*28,y+s*28-5,caption,rust,11);
+    return arrow(x - c * 43, y - s * 43, x - c * 7, y - s * 7, rust, 2) +
+        label(x - c * 48, y - s * 48 + (Math.abs(c) > .7 ? -6 : 2), caption, rust, 11,
+              Math.abs(c) > .7 ? (c > 0 ? 'start' : 'end') : 'middle');
+  }
+  function couple(x, y, value, caption) {
+    const sign = Math.sign(value);
+    return path(
+               `M ${x - 13} ${y + 5 * sign} A 14 14 0 1 ${sign > 0 ? 0 : 1} ${x + 12} ${y - 7 * sign}`,
+               rust) +
+        arrow(x + 12, y - 7 * sign, x + 8, y - 12 * sign, rust) +
+        label(x + 18, y + 17, caption, rust, 10, 'start');
+  }
+  function distributed(x, y, u, v, qx, qy, caption) {
+    const q = Math.hypot(qx, qy);
+    if (!q)
+      return '';
+    const dx = qx / q, dy = -qy / q, L = Math.hypot(u - x, v - y), c = (u - x) / L, s = (v - y) / L;
+    // Offset axial loads from the element so their arrows remain visible.
+    const off = Math.abs(dx * c + dy * s) > .9 ? 15 : 0;
+    x -= s * off;
+    u -= s * off;
+    y += c * off;
+    v += c * off;
+    const points = [];
+    for (let i = 0, n = Math.max(2, Math.min(16, Math.floor(L / 20))); i <= n; i++) {
+      const t = .045 + .91 * i / n, px = x + (u - x) * t, py = y + (v - y) * t;
+      points.push([px, py]);
+    }
+    const [a, b] = points[0], [h, k] = points.at(-1);
+    return line(a - 28 * dx, b - 28 * dy, h - 28 * dx, k - 28 * dy, rust, 1) +
+        points.map(([px, py]) => arrow(px - 28 * dx, py - 28 * dy, px - 5 * dx, py - 5 * dy, rust, 1))
+            .join('') +
+        label((a + h) / 2 - 36 * dx, (b + k) / 2 - 36 * dy - 2, caption, rust, 11);
+  }
+  function ordinates(poly, L) {
+    const values = [0, L];
+    if (poly.length === 3 && poly[2]) {
+      const peak = -poly[1] / (2 * poly[2]);
+      if (peak > 1e-9 && peak < L - 1e-9)
+        values.push(peak);
+    }
+    return values.map(x => [x, Mechanics.evaluate(poly, x)]);
+  }
+  // The solver's positive local moment puts the right-hand fibre in tension.
+  // N and T retain their signs when the oriented section is rotated by 180°.
+  function diagramField(member, fields, component) {
+    const polynomial = fields[component];
+    return component === 'M' && member.fiberSide === 'left' ? polynomial.map(v => -v) : polynomial;
+  }
+
+  function signLegend(component, unit, height) {
+    const color='#303633';
+    let drawing=path('M -8 -8 H 8 V 8 H -8 Z', color, 'white', 1)
+      + line(-8,11,8,11,color,1,'stroke-dasharray="4 2"')
+      + line(-4,0,4,0,color,1)+line(0,-4,0,4,color,1);
+    if (component==='N') {
+      drawing+=arrow(-11,0,-24,0,color,1)+arrow(11,0,24,0,color,1);
+    } else if (component==='T') {
+      drawing+=arrow(-12,7,-12,-8,color,1)+arrow(12,-7,12,8,color,1);
+    } else {
+      drawing+=path('M -11 8 C -23 6 -23 -6 -12 -8 M -16 -12 L -12 -8 -16 -4',color,'none',1)
+        +path('M 11 8 C 23 6 23 -6 12 -8 M 16 -12 L 12 -8 16 -4',color,'none',1);
+    }
+    return `<g transform="translate(36 ${height-19})" aria-label="${typeof I18n === 'undefined' ? 'Convenzione positiva' : I18n.t('Convenzione positiva')} ${component}">${drawing}${label(29,4,component+' ['+unit+']',color,10,'start')}</g>`;
+  }
+
+  function diagramLabels(marks, width, height) {
+    const occupied=[];
+    return marks.map(mark=>{
+      const {x,y,c,s,nx,ny,text}=mark;
+      const halfWidth=3.1*text.length+1, halfHeight=6;
+      const dx=Math.abs(c)*halfWidth+Math.abs(s)*halfHeight;
+      const dy=Math.abs(s)*halfWidth+Math.abs(c)*halfHeight;
+      let angle=Math.atan2(s,c)*180/Math.PI;
+      if (angle>=90) angle-=180;
+      if (angle< -90) angle+=180;
+      let px=x, py=y;
+      // Try small displacements along the same member before moving away from its axis.
+      for (const [along,away] of [[0,0],[9,0],[-9,0],[18,0],[-18,0],[30,0],[-30,0],[0,10],[14,9],[-14,9],[0,21]]) {
+        px=Math.max(dx+1,Math.min(width-dx-1,x+along*c+away*nx));
+        py=Math.max(dy+1,Math.min(height-dy-1,y+along*s+away*ny));
+        const box=[px-dx,py-dy,px+dx,py+dy];
+        if (!occupied.some(b=>box[0]<b[2] && box[2]>b[0] && box[1]<b[3] && box[3]>b[1])) break;
+      }
+      occupied.push([px-dx,py-dy,px+dx,py+dy]);
+      return `<g transform="translate(${px} ${py}) rotate(${angle})">${label(0,3.5,text,'#252b28',10)}</g>`;
+    }).join('');
+  }
+
+  function draw(svg, model, view, options = {}) {
+    // Three kinds of drawing: the interactive editor, the calculation scheme of the released
+    // structure (schema, with supports, loads and the unknowns X) and the result diagrams (state).
+    const {width: w, height: h} = view, {result, state, component, reduced, selected, first, schema} = options;
+    const fmt = options.decimals ? NumericDisplay.decimal : NumericDisplay.fraction;
+    const editable = !state, interactive = editable && !schema, showLoads = editable || options.showLoads,
+          nodes = new Map(model.nodes.map(n => [n.id, n]));
+    const at = id => pos(nodes.get(id), view);
+    // Loads are captioned as on the exam sheets: multiples of F, of W = Fb and of q = F/b.
+    const caption = (value, symbol) => (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
+    // A node is drawn as one hinge when at most one of its member ends transmits a couple.
+    const centralHinges = new Set(model.nodes.filter(n => {
+      if(n.m || Mechanics.supportAxes[n.support].includes(2)) return false;
+      const ends=model.members.flatMap(e=>[[e,e.a,e.hi,e.slideI,e.springI],[e,e.b,e.hj,e.slideJ,e.springJ]]
+        .filter(end=>end[1]===n.id));
+      if (ends.length<2 || ends.some(end=>end[3] || end[4])) return false;
+      return ends.filter(([e,,hinge])=>!(hinge || e.type==='bar')).length<=1;
+    }).map(n=>n.id));
+    const rel = reduced ? result.free.map(i => result.descriptors[i]) : [];
+    const realLoads = !state || state === result.primary || state === result.final;
+    const serviceIndex = state ? result.service.indexOf(state) : -1;
+    const unitLoad = serviceIndex >= 0 ? rel[serviceIndex] : null;
+    // Unknowns drawn on the structure: all of them on the scheme, the unit one on a service system.
+    const shown = schema ? rel : unitLoad && showLoads ? [unitLoad] : [];
+    const unknownName = d => schema ? 'X' + (rel.length > 1 ? rel.indexOf(d) + 1 : '') : 'X=1';
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const gridID = svg.id + '-grid';
+    let spacing = view.scale * (options.step || .5);
+    if (!Number.isFinite(spacing) || spacing <= 0)
+      spacing = 24;
+    while (spacing < 12)
+      spacing *= 2;
+    let out = `<defs><pattern id="${gridID}" x="${view.ox}" y="${view.oy}" width="${spacing}" height="${
+        spacing}" patternUnits="userSpaceOnUse"><path d="M ${spacing} 0 H 0 V ${
+        spacing}" fill="none" stroke="#d7e3db" stroke-width=".85"/></pattern></defs><rect width="100%" height="100%" fill="url(#${
+        gridID})"/>`;
+    if (!interactive) out='<rect width="100%" height="100%" fill="white"/>';
+    const amplitude=Math.min(46,(h-100)*.108,(w-90)*.18);
+    let fibres='', fills = '', members = '', symbols = '', springs = '', labels = '', hits = '';
+    // Screen direction that points away from the members meeting at a node, among the given ones.
+    const outward = (id, [x, y], candidates) => {
+      let sx = 0, sy = 0;
+      for (const e of model.members) {
+        if (e.a !== id && e.b !== id) continue;
+        const [u, v] = at(e.a === id ? e.b : e.a), L = Math.hypot(u - x, v - y);
+        if (L) { sx += (u - x) / L; sy += (v - y) / L; }
+      }
+      return candidates.reduce((best, d) => d[0] * sx + d[1] * sy < best[0] * sx + best[1] * sy - 1e-9 ? d : best);
+    };
+    const numbers = [];
+    const max = state ?
+        Math.max(
+            1e-12,
+            ...state.fields.flatMap(
+                (f, k) => ordinates(f[component], result.elements[k].L).map(p => Math.abs(p[1])))) :
+        1;
+    model.members.forEach((e, k) => {
+      const [x, y] = at(e.a), [u, v] = at(e.b), L = Math.hypot(u - x, v - y);
+      if (!L)
+        return;
+      const c = (u - x) / L, s = (v - y) / L, chosen = selected === 'e' + k;
+      const releases = rel.filter(d => d.k === k && d.kind !== 'r');
+
+      // In SVG y points down. (-s,c) is the right normal seen from node i towards j.
+      const side=e.fiberSide==='left' ? -1 : 1, nx=-s*side, ny=c*side;
+      const inset=Math.min(4,L*.12), offset=editable ? 4.5 : 3.2;
+      fibres+=line(x+c*inset+offset*nx,y+s*inset+offset*ny,u-c*inset+offset*nx,v-s*inset+offset*ny,
+                   editable ? green : '#434743', .95, 'class="fiber-mark" stroke-dasharray="6 3"');
+      if (state) {
+        const poly=diagramField(e,state.fields[k],component), len=result.elements[k].L;
+        const point=(t,force)=>[x+t*(u-x)+nx*force/max*amplitude, y+t*(v-y)+ny*force/max*amplitude];
+        const atFraction=t=>Mechanics.evaluate(poly,t*len);
+        const start=atFraction(0), mid=atFraction(.5), end=atFraction(1);
+        // A quadratic Bézier exactly represents a uniformly loaded beam's moment curve.
+        const control=point(.5,2*mid-(start+end)/2);
+        if (Math.max(Math.abs(start),Math.abs(mid),Math.abs(end))>max*1e-10) {
+          const segments=Math.max(2,Math.ceil(L/4.5));
+          let ribs='';
+          for (let j=1;j<segments;j++) {
+            const t=j/segments;
+            ribs+='M '+point(t,0).join(' ')+' L '+point(t,atFraction(t)).join(' ')+' ';
+          }
+          fills+=path(ribs,'#535653','none',.7,'class="diagram-ribs"');
+          fills+=path('M '+[x,y].join(' ')+' L '+point(0,start).join(' ')+' Q '+control.join(' ')+' '+
+              point(1,end).join(' ')+' L '+[u,v].join(' '),'#252825','none',1.25,'class="diagram-envelope"');
+        }
+        const marks=Math.abs(start-mid)+Math.abs(end-mid)<max*1e-10 ? [[.5,mid]] : [[0,start],[1,end]];
+        // End ordinates are quoted on the side opposite to the diagram, as on the exam sheets.
+        // An interior extreme larger than both ends is quoted beyond the curve.
+        const peak=ordinates(poly,len)[2];
+        if (peak && Math.abs(peak[1])>Math.max(Math.abs(start),Math.abs(end))+max*1e-10)
+          marks.push([peak[0]/len,peak[1],true]);
+        for (const [t,value,isPeak] of marks) {
+          const text=fmt(value);
+          const inset=Math.min(.35,(7+text.length*3.1)/L);
+          const position=Math.max(inset,Math.min(1-inset,t));
+          const sign=(value < -max*1e-10 ? 1 : -1)*(isPeak ? -1 : 1);
+          const base=point(position,isPeak ? value : 0);
+          numbers.push({x:base[0]+nx*sign*9,y:base[1]+ny*sign*9,
+                        c,s,nx:nx*sign,ny:ny*sign,text});
+        }
+      }
+      if (chosen)
+        members += line(x, y, u, v, '#a4d8c8', 8);
+      members += line(x, y, u, v, editable ? ink : '#191c19', editable ? (e.type==='bar'?2:3.3) : 1.8);
+      if (showLoads && realLoads)
+        symbols += distributed(x, y, u, v, e.qx, e.qy, caption(Math.hypot(e.qx,e.qy),'q'));
+      if (showLoads && realLoads) [[x, y, 1, 'I'], [u, v, -1, 'J']].forEach(([px, py, sign, end]) => {
+        // Loads on the member side of a connection are drawn a little inside the member.
+        const ax = px + c * 19 * sign, ay = py + s * 19 * sign;
+        const fx = e['fx' + end] || 0, fy = e['fy' + end] || 0, m = e['m' + end] || 0;
+        symbols += pointLoad(ax, ay, fx, 0, caption(fx, 'F')) + pointLoad(ax, ay, 0, fy, caption(fy, 'F'));
+        if (m) symbols += couple(ax, ay, m, caption(m, 'W'));
+      });
+      if (showLoads && realLoads && (e.eps || e.kappa)) {
+        // Thermal marks of the exam sheets, at mid-length: a small square for the elongation ε
+        // and a small trapezium for the curvature θ, wider on the side of the stretched fibres.
+        const both = e.eps && e.kappa ? 9 : 0, mx = (x + u) / 2, my = (y + v) / 2;
+        const mark = (along, points, tag) => path(
+            'M ' + points.map(([a, r]) => (mx + (along + a) * c - r * s) + ' ' + (my + (along + a) * s + r * c)).join(' L ') + ' Z',
+            green, '#fff', 1.3, `class="${tag}"`);
+        if (e.eps)
+          symbols += mark(-both, [[-5, -5], [5, -5], [5, 5], [-5, 5]], 'thermal-elongation');
+        if (e.kappa) {
+          const wide = Math.sign(e.kappa) * 6;
+          symbols += mark(both, [[-7, wide], [7, wide], [3.5, -wide], [-3.5, -wide]], 'thermal-curvature');
+        }
+      }
+      if (editable) [[e.hi, x, y, 1, e.a], [e.hj, u, v, -1, e.b]].forEach(([hinge, px, py, sign, id], end) => {
+        const slide = Mechanics.slideDirection(e, end, c, -s);
+        if (slide)
+          symbols += connection(px, py, c * sign, s * sign, hinge, slide[0], -slide[1]);
+        else if (!centralHinges.has(id) && (hinge || e.type === 'bar' || releases.some(d => d.kind === (end ? 'mj' : 'mi'))))
+          symbols += circle(px + c * 8 * sign, py + s * 8 * sign, 3.8, green, '#fff', 1.4);
+      });
+      // A rotational spring between a member end and its node: two concentric circles on the node.
+      if (editable) for (const [kSpring, px, py, kind] of [[e.springI, x, y, 'mi'], [e.springJ, u, v, 'mj']]) {
+        if (kSpring && !releases.some(d => d.kind === kind))
+          springs += circle(px, py, 7.6, green, '#fff', 1.5) + circle(px, py, 4, green, '#fff', 1.5);
+      }
+      for (const d of shown) {
+        if (d.kind === 'r' || d.k !== k) continue;
+        if (d.kind === 'n') {
+          // Positive tension in a removed bar pulls its attachment nodes together.
+          const bx = e.type === 'bar' ? u : x + 32 * c, by = e.type === 'bar' ? v : y + 32 * s;
+          symbols += arrow(x, y, x + 22 * c, y + 22 * s, rust, 2) + arrow(bx, by, bx - 22 * c, by - 22 * s, rust, 2) +
+              label((x + bx) / 2 - s * 12, (y + by) / 2 + c * 12 + 4, unknownName(d), rust, 10);
+        } else {
+          const sign = d.kind === 'mi' ? 1 : -1, px = d.kind === 'mi' ? x : u, py = d.kind === 'mi' ? y : v;
+          // W = +1 is an anticlockwise couple on the member end and a clockwise one on the node.
+          symbols += couple(px + 24 * c * sign, py + 24 * s * sign, 1, unknownName(d)) +
+              couple(px - 13 * c * sign, py - 13 * s * sign, -1, '');
+        }
+      }
+      hits += line(x, y, u, v, 'transparent', 17, `data-edge="${k}" style="cursor:pointer"`);
+    });
+    model.nodes.forEach((n, i) => {
+      const [x, y] = at(n.id), chosen = selected === 'n' + i || first === n.id;
+      const axes = Mechanics.supportAxes[n.support].filter(
+          d => !rel.some(a => a.kind === 'r' && a.k === i && a.d === d));
+      if (editable && axes.length) {
+        // Preference on ties: ground below, wall on the left, wall on the right, ceiling.
+        const sides = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+        const free = axes.length === 3 || (axes.length === 2 && !axes.includes(2)) ? sides :
+            sides.filter(d => (axes.includes(0) && !axes.includes(1)) === (d[0] !== 0));
+        const [ox, oy] = outward(n.id, [x, y], free);
+        symbols += support(x, y, axes, ox, oy, centralHinges.has(n.id), axes.some(d => [n.kx, n.ky, n.kr][d]));
+        // Imposed settlement: a short arrow beyond the support, captioned in multiples of δ = Fb³/EJ.
+        [[n.ux, 1, 0], [n.uy, 0, -1]].forEach(([moved, ax, ay]) => {
+          if (!moved) return;
+          const sign = Math.sign(moved), cx = x + ox * 44 + Math.abs(ay) * 12 * (ox ? 0 : 1), cy = y + oy * 44;
+          symbols += line(cx - Math.abs(ay) * 9, cy - Math.abs(ax) * 9, cx + Math.abs(ay) * 9, cy + Math.abs(ax) * 9, green, 1) +
+              arrow(cx - ax * sign * 9, cy - ay * sign * 9, cx + ax * sign * 9, cy + ay * sign * 9, green, 1.4) +
+              label(cx + ox * 16 + (ox ? 0 : 14), cy + oy * 10 + 4, caption(moved, 'δ'), green, 11);
+        });
+        if (n.ur)
+          symbols += label(x + ox * 44, y + oy * 44 + 4, caption(n.ur, 'φ'), green, 11);
+      }
+      if (showLoads && realLoads) {
+        symbols += pointLoad(x, y, n.fx, 0, caption(n.fx, 'F'), (x-w/2)*n.fx>0) +
+            pointLoad(x, y, 0, n.fy, caption(n.fy, 'F'));
+        if (n.m)
+          symbols += couple(x, y, n.m, caption(n.m,'W'));
+      }
+      for (const d of shown) {
+        if (d.kind !== 'r' || d.k !== i) continue;
+        symbols += d.d === 2 ? couple(x, y, 1, unknownName(d)) :
+            pointLoad(x, y, d.d === 0 ? 1 : 0, d.d === 1 ? 1 : 0, unknownName(d), true);
+      }
+      if (!editable) return;
+      if (chosen)
+        symbols += circle(x, y, 9, '#add6c6', '#cceada', 1);
+      symbols += centralHinges.has(n.id) ? circle(x,y,4.6,green,'#fff',1.5) : circle(x,y,2,ink,ink,1);
+      labels += label(x + 8, y - 8, n.id, ink, 12, 'start');
+      hits +=
+          `<circle cx="${x}" cy="${y}" r="11" fill="transparent" data-node="${i}" style="cursor:pointer"/>`;
+    });
+    if (!editable) labels+=diagramLabels(numbers,w,h);
+    if (interactive && model.nodes.length > 1) {
+      // Dimension chains along both axes, in multiples of b.
+      const levels = key => [...new Set(model.nodes.map(n => Number(n[key].toFixed(9))))].sort((p, q) => p - q);
+      const xs = levels('x'), ys = levels('y');
+      const quote = value => (Math.abs(value - 1) < 1e-9 ? '' : fmt(value)) + 'b';
+      if (xs.length <= 9 && ys.length <= 9) {
+        const bottom = view.oy - ys[0] * view.scale + 50, left = view.ox + xs[0] * view.scale - 58;
+        const px = v => view.ox + v * view.scale, py = v => view.oy - v * view.scale;
+        if (xs.length > 1) labels += line(px(xs[0]), bottom, px(xs.at(-1)), bottom, faint, 1);
+        if (ys.length > 1) labels += line(left, py(ys[0]), left, py(ys.at(-1)), faint, 1);
+        xs.forEach((v, k) => {
+          if (xs.length > 1) labels += line(px(v), bottom - 3, px(v), bottom + 3, faint, 1);
+          if (k) labels += label((px(v) + px(xs[k - 1])) / 2, bottom + 13, quote(v - xs[k - 1]), ink, 10);
+        });
+        ys.forEach((v, k) => {
+          if (ys.length > 1) labels += line(left - 3, py(v), left + 3, py(v), faint, 1);
+          if (k) labels += label(left - 6, (py(v) + py(ys[k - 1])) / 2 + 4, quote(v - ys[k - 1]), ink, 10, 'end');
+        });
+      }
+    }
+    out += fills + fibres + members + symbols + springs + labels + (interactive ? hits : '');
+    if (interactive) {
+      out += arrow(22, h - 48, 48, h - 48, faint, 1) + arrow(22, h - 48, 22, h - 71, faint, 1) +
+          label(52, h - 45, 'x', faint, 10) + label(21, h - 76, 'y', faint, 10);
+    }
+    if (!editable) {
+      out+=signLegend(component,component==='M'?'Fb':'F',h);
+    }
+    svg.innerHTML = out;
+  }
+  // Cross-section sheet: outline with its quotas, centroidal axes, central ellipse of inertia,
+  // the point of the extreme normal stress and the point * of the shear check.
+  function section(svg, data, h, w, height, number = NumericDisplay.fraction) {
+    const outline = CrossSection.outline(data.profile), dark = '#191c19', thin = '#6d736f';
+    const left = 46, right = 30, top = 22, bottom = 44;
+    const scale = Math.min((w - left - right) / h.width, (height - top - bottom) / (h.top - h.bottom));
+    const x0 = left + (w - left - right - h.width * scale) / 2, y0 = height - bottom;
+    const px = x => x0 + x * scale, py = y => y0 - (y - h.bottom) * scale;
+    const text = (x, y, value, anchor = 'middle', size = 10) => label(x, y, value, dark, size, anchor);
+    const unique = values => [...new Set(values.map(v => Number(v.toFixed(6))))].sort((p, q) => p - q);
+    let out = '<rect width="100%" height="100%" fill="white"/>';
+    // Quotas along y on the left and along x below, as on the sheets.
+    const axisX = x0 - 24, axisY = y0 + 16;
+    out += line(axisX, py(h.bottom), axisX, py(h.top), thin, 1) + line(px(0), axisY, px(h.width), axisY, thin, 1);
+    for (const y of unique(data.profile.map(p => p[0])))
+      out += line(axisX - 3, py(y), axisX + 3, py(y), thin, 1) + text(axisX - 6, py(y) + 3.5, number(y), 'end');
+    for (const x of unique(outline.map(p => p[0])))
+      out += line(px(x), axisY - 3, px(x), axisY + 3, thin, 1) + text(px(x), axisY + 14, number(x));
+    out += text(axisX - 6, (py(h.bottom) + py(h.top)) / 2 + 3.5, 'y', 'end') + text(px(0) - 14, axisY + 14, 'mm', 'end') +
+        text(px(h.width) + 12, axisY + 14, 'x', 'start');
+    // Centroidal axes and central ellipse of inertia, with semi-axes √(Jv/A) along u and √(Ju/A) along v.
+    const cx = px(h.width / 2), cy = py(h.centroid);
+    out += line(px(0) - 10, cy, px(h.width) + 14, cy, thin, .8) + line(cx, py(h.bottom) + 8, cx, py(h.top) - 12, thin, .8) +
+        text(px(h.width) + 18, cy + 3.5, 'u', 'start') + text(cx + 7, py(h.top) - 6, 'v', 'start') +
+        `<ellipse cx="${cx}" cy="${cy}" rx="${Math.sqrt(h.inertiaV / h.area) * scale}" ry="${
+            Math.sqrt(h.inertia / h.area) * scale}" fill="none" stroke="${thin}" stroke-width=".9"/>`;
+    out += path('M ' + outline.map(p => px(p[0]) + ' ' + py(p[1])).join(' L ') + ' Z', dark, 'none', 2);
+    // Chord through the point *, with its quota on the right.
+    out += line(px(0) - 6, py(h.cut), px(h.width) + 6, py(h.cut), thin, .8) +
+        text(px(h.width) + 9, py(h.cut) + 3.5, number(h.cut), 'start');
+    const star = (x, y) => [0, 60, 120].map(a => {
+      const dx = 4.2 * Math.cos(a * Math.PI / 180), dy = 4.2 * Math.sin(a * Math.PI / 180);
+      return line(x - dx, y - dy, x + dx, y + dy, dark, 1.2);
+    }).join('');
+    out += star(px(h.xCut), py(h.cut)) + text(px(h.xCut) + 8, py(h.cut) - 7, 'σc, τc', 'start') +
+        circle(px(h.xMax), py(h.yMax), 2.6, dark, dark, 1) +
+        text(px(h.xMax) + (h.uMax < 0 ? 7 : -7), py(h.yMax) + (h.vMax < 0 ? -7 : 14), 'σm', h.uMax < 0 ? 'start' : 'end');
+    svg.setAttribute('viewBox', `0 0 ${w} ${height}`);
+    svg.innerHTML = out;
+  }
+  // Reactions sheet: every member is drawn apart from its nodes with the forces and couples
+  // that the nodes apply to its ends. actions[k][end] = {h, v, w} in global axes.
+  function reactions(svg, model, result, actions, w, h, decimals) {
+    const fmt = decimals ? NumericDisplay.decimal : NumericDisplay.fraction, dark = '#191c19';
+    const nodes = new Map(model.nodes.map(n => [n.id, n]));
+    // Members are moved apart level by level: equal midpoint abscissae or ordinates stay aligned,
+    // and each further level shifts by one step. Lengths and directions do not change.
+    const middle = (e, key) => (nodes.get(e.a)[key] + nodes.get(e.b)[key]) / 2;
+    const shift = key => {
+      const levels = [...new Set(model.members.map(e => Number(middle(e, key).toFixed(6))))].sort((p, q) => p - q);
+      const step = levels.length > 1 ? 1.5 * Math.max(levels.at(-1) - levels[0], 1) / (levels.length - 1) : 0;
+      return e => levels.indexOf(Number(middle(e, key).toFixed(6))) * step;
+    };
+    const shiftX = shift('x'), shiftY = shift('y');
+    const placed = model.members.map(e => {
+      const a = nodes.get(e.a), b = nodes.get(e.b), dx = shiftX(e), dy = shiftY(e);
+      return [{x: a.x + dx, y: a.y + dy}, {x: b.x + dx, y: b.y + dy}];
+    });
+    const view = viewport(placed.flat(), w, h);
+    const text = (x, y, value, anchor = 'middle') => label(x, y, value, dark, 10, anchor);
+    const small = value => Math.abs(value) < 1e-10, diagonals = [[.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]];
+    let out = '<rect width="100%" height="100%" fill="white"/>';
+    model.members.forEach((e, k) => {
+      const [p, q] = placed[k].map(point => pos(point, view)), L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      out += line(...p, ...q, dark, 1.8);
+      [[p, 1, e.a], [q, -1, e.b]].forEach(([[x, y], way, id], end) => {
+        // (mx, my) points from this end into the member, in screen axes.
+        const mx = way * (q[0] - p[0]) / L, my = way * (q[1] - p[1]) / L, a = actions[k][end];
+        // Directions around the end that are already taken by the member and by the arrows.
+        const taken = [[mx, my]];
+        // The free diagonal farthest from what is already drawn hosts the next caption.
+        const corner = () => {
+          const best = diagonals.reduce((u, v) =>
+              Math.max(...taken.map(t => t[0] * v[0] + t[1] * v[1])) < Math.max(...taken.map(t => t[0] * u[0] + t[1] * u[1])) ? v : u);
+          taken.push(best);
+          return best;
+        };
+        for (const [value, dx, dy] of [[a.h, Math.sign(a.h), 0], [a.v, 0, -Math.sign(a.v)]]) {
+          if (small(value)) continue;
+          // A force that pushes into the member arrives at its end from outside, the others leave it.
+          const inward = dx * mx + dy * my > .3, length = 26, far = inward ? -1 : 1;
+          const tail = inward ? [x - dx * length, y - dy * length] : [x, y];
+          out += arrow(tail[0], tail[1], tail[0] + dx * length, tail[1] + dy * length, dark, 1.2);
+          taken.push([dx * far, dy * far]);
+          const caption = fmt(Math.abs(value)) + 'F';
+          if (Math.abs(dx * mx + dy * my) > .7) {
+            // Along the member axis the caption sits beside the arrow, so that two facing ends stay apart.
+            const ax = x + dx * far * length * .55, ay = y + dy * far * length * .55;
+            out += dx ? text(ax, ay - 6, caption) : text(ax + 6, ay + 3.5, caption, 'start');
+            taken.push(dx ? [dx * far * .7, -.7] : [.7, dy * far * .7]);
+          } else {
+            const tx = x + dx * far * (length + 4), ty = y + dy * far * (length + 4);
+            out += dx ? text(tx, ty + 3.5, caption, dx * far > 0 ? 'start' : 'end') : text(tx, ty + (dy * far > 0 ? 9 : -2), caption);
+          }
+        }
+        if (!small(a.w)) {
+          const sign = Math.sign(a.w), r = 10;
+          // An open circle around the end, with its gap towards the member.
+          const angle = Math.atan2(my, mx), from = angle + sign * .9, to = angle - sign * .9;
+          const start = [x + r * Math.cos(from), y + r * Math.sin(from)], stop = [x + r * Math.cos(to), y + r * Math.sin(to)];
+          out += path(`M ${start[0]} ${start[1]} A ${r} ${r} 0 1 ${sign > 0 ? 1 : 0} ${stop[0]} ${stop[1]}`, dark, 'none', 1.1) +
+              arrow(stop[0] + sign * Math.sin(to) * 4, stop[1] - sign * Math.cos(to) * 4, stop[0], stop[1], dark, 1.1);
+          const [cx, cy] = corner();
+          out += text(x + cx * 21, y + cy * 21 + 3.5, fmt(Math.abs(a.w)) + 'Fb', cx > 0 ? 'start' : 'end');
+        }
+        const [lx, ly] = corner();
+        out += label(x + lx * 15, y + ly * 15 + 4, id, '#6d736f', 10);
+      });
+    });
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = out;
+  }
+  return {draw, viewport, esc, fraction: NumericDisplay.fraction, ordinates, diagramField, section, reactions};
+})();
+
+</script><script>
+// Stresses on a cross-section symmetric about its vertical axis. The section is given by its
+// width profile [[y, width], ...] in mm, with y measured upwards from the lower edge; a repeated
+// y marks a step and a sloping side is a segment between two widths. Stresses are in N/mm².
+const CrossSection = (() => {
+  const slabs = profile => profile.slice(1).map((p, k) => [profile[k], p]).filter(([a, b]) => b[0] > a[0]);
+  function valid(profile) {
+    return Array.isArray(profile) && profile.length >= 2 &&
+        profile.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && p[1] >= 0) &&
+        profile.every((p, k) => !k || p[0] >= profile[k - 1][0]) && slabs(profile).some(([a, b]) => a[1] + b[1] > 0);
+  }
+  // Area, centroid and central moments of inertia. Each slab is a trapezium of linear width.
+  function properties(profile) {
+    let area = 0, first = 0, second = 0, inertiaV = 0;
+    for (const [[y0, w0], [y1, w1]] of slabs(profile)) {
+      const h = y1 - y0, dw = w1 - w0;
+      // ∫ w dy, ∫ y w dy and ∫ y² w dy with w(t) = w0 + dw t / h and y = y0 + t.
+      area += h * (w0 + w1) / 2;
+      first += y0 * h * (w0 + w1) / 2 + h * h * (w0 / 2 + dw / 3);
+      second += y0 * y0 * h * (w0 + w1) / 2 + 2 * y0 * h * h * (w0 / 2 + dw / 3) + h ** 3 * (w0 / 3 + dw / 4);
+      inertiaV += h * (w0 ** 3 + w0 * w0 * w1 + w0 * w1 * w1 + w1 ** 3) / 48;
+    }
+    const centroid = first / area;
+    return {
+      area, centroid, inertia: second - area * centroid * centroid, inertiaV,
+      bottom: profile[0][0], top: profile.at(-1)[0], width: Math.max(...profile.map(p => p[1]))
+    };
+  }
+  // Width of the chord at quota y. On a step the narrower part is taken.
+  function chord(profile, y) {
+    const widths = slabs(profile).filter(([a, b]) => y >= a[0] && y <= b[0])
+        .map(([a, b]) => a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]));
+    return widths.length ? Math.min(...widths) : 0;
+  }
+  // First moment about the centroid of the part of the section above quota y.
+  function firstMoment(profile, y, centroid) {
+    let moment = 0;
+    for (const [[y0, w0], [y1, w1]] of slabs(profile)) {
+      if (y1 <= y)
+        continue;
+      const from = Math.max(y0, y), wFrom = w0 + (w1 - w0) * (from - y0) / (y1 - y0), h = y1 - from, dw = w1 - wFrom;
+      moment += (from - centroid) * h * (wFrom + w1) / 2 + h * h * (wFrom / 2 + dw / 3);
+    }
+    return moment;
+  }
+  // Outline of the section as [x, y] points, anticlockwise from the lower right corner.
+  function outline(profile) {
+    const width = Math.max(...profile.map(p => p[1])), right = profile.map(([y, w]) => [(width + w) / 2, y]);
+    return [...right, ...profile.map(([y, w]) => [(width - w) / 2, y]).reverse()];
+  }
+  // n, t in N and m in N·mm act on the section, with m positive when the lower edge is in tension.
+  function stresses(section, n, t, m) {
+    const {profile, cut} = section, p = properties(profile);
+    const sigma = y => n / p.area - m * (y - p.centroid) / p.inertia;
+    const yMax = Math.abs(sigma(p.bottom)) >= Math.abs(sigma(p.top)) ? p.bottom : p.top;
+    // The extreme stress is quoted at the left corner of the lower edge or at the right corner of the upper one.
+    const edge = profile[yMax === p.bottom ? 0 : profile.length - 1][1];
+    const xMax = yMax === p.bottom ? (p.width - edge) / 2 : (p.width + edge) / 2;
+    const web = chord(profile, cut), firstCut = Math.abs(firstMoment(profile, cut, p.centroid));
+    const stress = sigma(cut), shear = web ? Math.abs(t) * firstCut / (p.inertia * web) : 0;
+    return {
+      ...p, n, t, m, xMax, yMax, uMax: xMax - p.width / 2, vMax: yMax - p.centroid, maxStress: sigma(yMax),
+      xCut: p.width / 2, cut, vCut: cut - p.centroid, web, firstMoment: firstCut, stress, shear,
+      vonMises: Math.hypot(stress, Math.sqrt(3) * shear)
+    };
+  }
+  // Member of the model named from → to in either direction, with the section actions at node `at`.
+  // The lower edge of the section lies on the right of the from → to direction.
+  function actions(model, result, state = result.final) {
+    const s = model.section;
+    if (!s || !valid(s.profile) || !Number.isFinite(s.cut) || !model.ref)
+      return null;
+    const k = result.elements.findIndex(
+        e => e.type === 'beam' && ((e.a === s.from && e.b === s.to) || (e.a === s.to && e.b === s.from)));
+    if (k < 0 || ![s.from, s.to].includes(s.at))
+      return null;
+    const e = result.elements[k], x = s.at === e.a ? 0 : e.L, field = state.fields[k], {F, b} = model.ref;
+    const value = poly => poly.reduceRight((sum, c) => sum * x + c, 0);
+    // Seen from the other end the right-hand side changes: only the moment changes sign.
+    const sign = e.a === s.from ? 1 : -1;
+    return {index: k, x, coefficients: {n: value(field.N), t: value(field.T), m: sign * value(field.M)},
+            n: F * value(field.N), t: F * value(field.T), m: sign * F * b * value(field.M)};
+  }
+  function evaluate(model, result) {
+    const a = actions(model, result);
+    return a ? {...a, ...stresses(model.section, a.n, a.t, a.m)} : null;
+  }
+  return {valid, properties, chord, firstMoment, outline, stresses, actions, evaluate};
+})();
+if (typeof module !== 'undefined')
+  module.exports = CrossSection;
+
+</script><script>
+// Presentation of a solved model, laid out as the solution sheets of the exams: internal actions,
+// member reactions, equilibrium, the virtual work procedure and the section check.
+const Report = (() => {
+  const {esc} = Draft;
+  // Interface texts are written in Italian and translated on display.
+  const tr = typeof I18n === 'undefined' ? (text, ...values) => text.replace(/\{(\d)\}/g, (_, i) => values[i]) : I18n.t;
+  // W_AB becomes W with subscript AB, as on the exam sheets.
+  const name = text => esc(text).replace(/([A-Za-zα-ω])_([A-Za-z0-9,]+)/g, '$1<sub>$2</sub>');
+  const table = (heads, rows, style = '') => `<div class="scroll"><table class="${style}"><thead><tr>${
+      heads.map(x => '<th>' + name(x) + '</th>').join('')}</tr></thead><tbody>${
+      rows.map(r => '<tr>' + r.map(x => '<td>' + name(x) + '</td>').join('') + '</tr>')
+          .join('')}</tbody></table></div>`;
+  const tabs = [
+    ['diagrams', 'Azioni interne'], ['reactions', 'Reazioni'], ['equilibrium', 'Equilibrio'],
+    ['plv', 'Lavori virtuali'], ['section', 'Sezione']
+  ];
+  const superscript = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷'];
+  const power = (symbol, n) => n === 0 ? '' : symbol + (n === 1 ? '' : superscript[n] ?? '^' + n);
+  const lengthOf = (value, fmt) => (Math.abs(value - 1) < 1e-12 ? '' : wrap(fmt(value))) + 'b';
+  // A coefficient written as a sum, such as 1/2+3√5/4, needs brackets in front of a symbol.
+  const wrap = text => /.[+-]/.test(text) ? '(' + text + ')' : text;
+
+  // c F^f b^(m−k) x^k written as on the sheets: 11/4Fb, 1/4x²/b², 16bx, 11/16Fx²/b.
+  // The sheets write the loaded moments with q = F/b: 7/2qx².
+  // f is 0 for a pure number, 1 for the load F, or the symbol of an unknown such as X.
+  function monomial(c, k, f, m, fmt, first, distributed = false) {
+    let b = m - k, load = typeof f === 'string' ? f : f ? 'F' : '';
+    if (distributed && f === 1 && b < 0) {
+      load = 'q';
+      b += 1;
+    }
+    const tail = load + (b > 0 ? power('b', b) : '') + power('x', k) + (b < 0 ? '/' + power('b', -b) : '');
+    const size = Math.abs(c), number = tail && !tail.startsWith('/') && Math.abs(size - 1) < 1e-12 ? '' : wrap(fmt(size));
+    return (c < 0 ? '-' : first ? '' : '+') + number + tail;
+  }
+  function polynomial(p, f, m, fmt, suffix = '', distributed = false) {
+    const scale = Math.max(...p.map(Math.abs), 1e-300);
+    const terms = p.map((c, k) => [c, k]).filter(([c]) => Math.abs(c) > 1e-11 * Math.max(1, scale));
+    return terms.map(([c, k], n) => monomial(c, k, f, m, fmt, !n, distributed) + suffix).join('') || '0';
+  }
+  // Polynomial in the abscissa s of the report tables, with numeric coefficients.
+  function plain(p, fmt) {
+    const terms = p.map((v, i) => ({v, i})).filter(t => Math.abs(t.v) > 1e-12);
+    return terms.map(({v, i}, k) => (v < 0 ? '− ' : k ? '+ ' : '') + (i && Math.abs(Math.abs(v) - 1) < 1e-12 ? '' : wrap(fmt(Math.abs(v)))) +
+        power('s', i)).join(' ') || '0';
+  }
+  const product = (p, q) => {
+    const out = Array(p.length + q.length - 1).fill(0);
+    p.forEach((a, i) => q.forEach((b, j) => {
+      out[i + j] += a * b;
+    }));
+    return out;
+  };
+  const primitive = p => [0, ...p.map((c, k) => c / (k + 1))];
+  // The same moment read from the other end of the member: x → L − x, and the right-hand side swaps.
+  function reversed(p, L) {
+    const out = p.map(() => 0);
+    p.forEach((c, k) => {
+      for (let j = 0, binomial = 1; j <= k; binomial = binomial * (k - j) / (j + 1), j++)
+        out[j] -= c * binomial * L ** (k - j) * (-1) ** j;
+    });
+    return out;
+  }
+  // Powers of b carried by an unknown: a couple leaves the service moments pure numbers, a force gives lengths.
+  const order = d => d.unit === 'Fb' ? 0 : 1;
+  const unitOf = (f, b, fmt) => (f ? 'F' : '') + power('b', b) + '/EJ';
+
+  function release(d, model) {
+    if (d.kind === 'r')
+      return tr(['Libera la traslazione orizzontale del nodo {0}.', 'Libera la traslazione verticale del nodo {0}.',
+                 'Libera la rotazione del nodo {0}.'][d.d], model.nodes[d.k].id);
+    const e = model.members[d.k];
+    if (d.kind === 'n')
+      return e.type === 'bar' ?
+          tr('Rimuovi la biella {0} e sostituiscila con il suo sforzo normale.', e.a + e.b) :
+          tr('Consenti uno scorrimento assiale all’origine dell’asta {0}.', e.a + e.b);
+    const at = d.kind === 'mi' ? e.a : e.b, spring = d.kind === 'mi' ? e.springI : e.springJ;
+    return spring ? tr('Scollega la molla rotazionale e lascia una cerniera all’estremo {0} dell’asta {1}.', at, e.a + e.b) :
+        tr('Inserisci una cerniera all’estremo {0} dell’asta {1}.', at, e.a + e.b);
+  }
+  function stateFor(r, stage) {
+    return stage === 'final' ? r.final : stage === 'primary' ? r.primary : r.service[Number(stage)];
+  }
+
+  // In decimal mode the section uses the precision of the exam sheets.
+  const roundedDecimal = (value, places) => new Intl.NumberFormat(NumericDisplay.locale, {maximumFractionDigits: places, useGrouping: false})
+      .format(Math.abs(value) < 5 * 10 ** (-places - 1) ? 0 : value);
+  function sectionSheet(model, h, fmt, decimals) {
+    const digits = decimals ? roundedDecimal : fmt;
+    const s = model.section, {F, b} = model.ref, c = h.coefficients;
+    const row = (symbol, value, unit, note = '') =>
+        `<tr><td>${name(symbol)}</td><td>${note}</td><td>${value}</td><td>${unit}</td></tr>`;
+    const stress = 'N/A − M<sub>x</sub> v/J<sub>u</sub>';
+    return `<h3>${tr('Sezione {0} della trave {1}', esc(s.at), esc(s.from) + esc(s.to))}</h3>
+      <p>${tr('Azioni interne dal diagramma finale, con b = {0} mm e F = {1} N. Il lembo inferiore della sezione è sul lato tratteggiato, a destra andando da {2} a {3}. La quota y parte dal lembo inferiore, u e v sono gli assi baricentrici.',
+              digits(b, 3), digits(F, 3), esc(s.from), esc(s.to))}</p>
+      <div class="section-sheet"><div class="plot"><svg id="section-plot" aria-label="${tr('Sezione con assi baricentrici ed ellisse d’inerzia')}"></svg></div>
+      <div class="scroll"><table class="values"><tbody>${
+        row('A', digits(h.area, 1), 'mm²') + row('J_u', digits(h.inertia, 0), 'mm⁴') +
+        row('J_v', digits(h.inertiaV, 0), 'mm⁴') + row('y_g', digits(h.centroid, 2), 'mm') +
+        row('N', digits(h.n, 0), 'N', fmt(c.n) + ' F') + row('T_y', digits(h.t, 0), 'N', fmt(c.t) + ' F') +
+        row('M_x', digits(h.m, 0), 'N·mm', fmt(c.m) + ' Fb') +
+        row('x_m', digits(h.xMax, 2), 'mm') + row('y_m', digits(h.yMax, 2), 'mm') +
+        row('u_m', digits(h.uMax, 2), 'mm') + row('v_m', digits(h.vMax, 2), 'mm') +
+        row('σ_m', digits(h.maxStress, 1), 'N/mm²', stress) +
+        row('x_c', digits(h.xCut, 2), 'mm') + row('y_c', digits(h.cut, 2), 'mm') + row('v_c', digits(h.vCut, 2), 'mm') +
+        row('σ_c', digits(h.stress, 1), 'N/mm²', stress) +
+        row('τ_c', decimals ? NumericDisplay.decimal(Number(h.shear.toPrecision(4))) : fmt(h.shear), 'N/mm²',
+            '|T<sub>y</sub>| S* / (J<sub>u</sub> · ' + digits(h.web, 2) + ')') +
+        row('σ_o', digits(h.vonMises, 1), 'N/mm²', '√(σ² + 3τ²)') + row('S*', digits(h.firstMoment, 0), 'mm³')
+      }</tbody></table></div></div>
+      <p class="help">${name(tr('σ_m è la tensione normale di massimo valore assoluto, nel punto di quota y_m. Nel punto * di quota y_c si calcolano σ_c, τ_c e la tensione di von Mises σ_o. S* è il momento statico rispetto all’asse u della parte di sezione oltre la corda per *.'))}</p>`;
+  }
+
+  // Forces and couple that each node applies to the two ends of every member, in global axes:
+  // H_AB, V_AB and W_AB act on member AB at A.
+  function endActions(r, state) {
+    return r.elements.map((e, k) => {
+      const f = state.fields[k], real = !r.service.includes(state);
+      const at = (poly, x) => Mechanics.evaluate(poly, x);
+      return [0, 1].map(end => {
+        const x = end ? e.L : 0, sign = end ? 1 : -1, load = real ? e.endLoads[end] : [0, 0, 0];
+        const n = at(f.N, x), t = at(f.T, x), m = at(f.M, x);
+        return {
+          member: k, end, from: end ? e.b : e.a, to: end ? e.a : e.b,
+          h: sign * (n * e.c + t * e.s) - load[0], v: sign * (n * e.s - t * e.c) - load[1], w: sign * m - load[2]
+        };
+      });
+    });
+  }
+
+  // N, T and M of one member as functions of x, on the primary structure, on every service
+  // structure (per unit of its unknown, written with the symbol X) and on the final one.
+  function memberEquations(model, r, index, fmt, xi) {
+    const k = Math.min(Math.max(index || 0, 0), r.elements.length - 1), e = r.elements[k];
+    const unknowns = r.free.map(j => r.descriptors[j]), many = unknowns.length > 1;
+    const field = (state, c) => Draft.diagramField(model.members[k], state.fields[k], c);
+    // Powers of b of N, T and M: forces for loads, and X/b, X/b, X for an unknown couple.
+    const row = (title, state, f, shift, note) => '<tr><td>' + title + '</td>' + ['N', 'T', 'M'].map((c, n) =>
+        '<td>' + polynomial(field(state, c), f, shift + (n === 2 ? 1 : 0), fmt, '', f === 1) + '</td>').join('') +
+        '<td class="note">' + note + '</td></tr>';
+    const X = i => many ? xi(i) : 'X', value = i => X(i) + ' = ' + fmt(r.X[i]) + ' ' + unknowns[i].unit;
+    const picker = '<select id="member-equations" aria-label="' + tr('Asta di cui mostrare le equazioni') + '">' +
+        r.elements.map((m, n) => `<option value="${n}" ${n === k ? 'selected' : ''}>${
+            esc(tr(m.type === 'bar' ? 'Biella {0}' : 'Trave {0}', m.a + m.b))}</option>`).join('') + '</select>';
+    const sub = index => '<sub>' + index + '</sub>';
+    return `<h3>${tr('Equazioni di un’asta')}</h3>
+      <div class="result-bar equations-bar">${picker}<span class="subtext">${esc(e.a)} → ${esc(e.b)} · L = ${lengthOf(e.L, fmt)} · ${tr('x parte da {0}', esc(e.a))}${
+        e.type === 'bar' ? tr(' · la biella ha solo sforzo normale') : ''}</span></div>
+      <div class="scroll"><table class="equations"><thead><tr><th>${tr('Struttura')}</th><th>N(x)</th><th>T(x)</th><th>M(x)</th><th></th></tr></thead><tbody>${
+        row(tr('Principale'), r.primary, 1, 0, unknowns.length ? tr('carichi assegnati, {0} = 0', unknowns.map((_, i) => X(i)).join(' = ')) : tr('carichi assegnati')) +
+        unknowns.map((d, i) => row(tr('Servizio') + (many ? ' ' + (i + 1) : ''), r.service[i], X(i), order(d) - 1,
+            tr('effetto di {0}', name(X(i) + ' = ' + d.label)))).join('') +
+        (unknowns.length ? row(tr('Finale'), r.final, 1, 0, unknowns.map((_, i) => value(i)).join(' · ')) : '')
+      }</tbody></table></div>
+      <p class="help">${unknowns.length ? tr('La riga finale è la somma della principale e dei servizi con il valore dell’incognita: {0}. ', 'S = S' + sub('o') + ' + ' +
+        unknowns.map((_, i) => X(i) + ' S' + sub(many ? i + 1 : 'x')).join(' + ')) : ''}${tr('N e T sono in F e M in Fb, con q = F/b. Il segno di M segue il tratteggio dell’asta.')}</p>`;
+  }
+
+  // Quadro contributi PLV of one unknown, with the rows of every member read from both ends.
+  function workSheet(model, r, i, fmt, xi) {
+    const unknowns = r.free.map(j => r.descriptors[j]), d = unknowns[i], oi = order(d);
+    const curved = r.elements.some(e => e.kappa), many = unknowns.length > 1;
+    const X = j => many ? xi(j) : 'X', M = index => 'M<sub>' + index + '</sub>';
+    const mx = M(many ? i + 1 : 'x'), mo = M('o'), other = j => M(many ? j + 1 : 'x');
+    const heads = ['→', mx + '(x)', mo + '(x)', ...(curved ? ['θ'] : []), mx + mo, ...(curved ? [mx + 'θ'] : []),
+      ...unknowns.map((_, j) => mx + other(j)),
+      curved ? '∫' + mx + '(' + mo + '/EJ+θ)dx' : '∫' + mx + mo + '/EJdx',
+      ...unknowns.map((_, j) => '∫' + X(j) + mx + other(j) + '/EJdx')];
+    const known = value => Math.abs(value) < 1e-12 ? '0' : fmt(value) + unitOf(1, 2 + oi);
+    const flex = (value, j) => Math.abs(value) < 1e-12 ? '0' : fmt(value) + X(j) + power('b', 1 + oi + order(unknowns[j])) + '/EJ';
+    let rows = '';
+    r.elements.forEach((e, k) => {
+      const mi = r.service[i].fields[k].M, m0 = r.primary.fields[k].M, w0 = r.work0[i][k];
+      const curvature = Mechanics.integral(mi, [e.kappa], e.L), bend = w0.bend;
+      const integral = curved ? (Math.abs(bend) + Math.abs(curvature) < 1e-12 ? '0+0' :
+          '(' + fmt(bend) + (curvature < 0 ? '' : '+') + fmt(curvature) + ')' + unitOf(1, 2 + oi)) : known(bend);
+      const both = [[e.a + e.b, mi, m0, e.kappa, 1], [e.b + e.a, reversed(mi, e.L), reversed(m0, e.L), -e.kappa, -1]];
+      both.forEach(([tag, a, b, theta, way], n) => {
+        const c = [
+          polynomial(a, 0, oi, fmt), polynomial(b, 1, 1, fmt, '', true),
+          ...(curved ? [polynomial([theta], 1, 1, fmt, '/EJ')] : []),
+          polynomial(product(a, b), 1, 1 + oi, fmt),
+          ...(curved ? [polynomial(product(a, [theta]), 1, 1 + oi, fmt, '/EJ')] : []),
+          ...unknowns.map((u, j) => {
+            const mj = r.service[j].fields[k].M;
+            return polynomial(product(a, way > 0 ? mj : reversed(mj, e.L)), 0, oi + order(u), fmt);
+          })
+        ];
+        rows += '<tr' + (n ? ' class="pair"' : '') + '><td>' + name(tag) + ' ' + lengthOf(e.L, fmt) + '</td>' +
+            c.map(t => '<td>' + name(t) + '</td>').join('') +
+            (n ? '' : '<td rowspan="2" class="sum">' + name(integral) + '</td>' +
+                 unknowns.map((_, j) => '<td rowspan="2" class="sum">' + name(flex(r.workX[i][j][k].bend, j)) + '</td>').join('')) +
+            '</tr>';
+      });
+    });
+    const span = heads.length - 1 - unknowns.length - 1;
+    const extra = (tag, text, delta, flexes) => {
+      rows += '<tr class="extra"><td>' + name(tag) + '</td><td colspan="' + span + '">' + text + '</td><td class="sum">' +
+          name(delta) + '</td>' + flexes.map(t => '<td class="sum">' + name(t) + '</td>').join('') + '</tr>';
+    };
+    const blank = value => Math.abs(value) < 1e-12 ? '' : known(value);
+    const blankFlex = (value, j) => Math.abs(value) < 1e-12 ? '' : flex(value, j);
+    const first = many ? String(i + 1) : '1';
+    r.elements.forEach((e, k) => {
+      const w0 = r.work0[i][k], tag = e.a + e.b, sub = t => '<sub>' + esc(t) + '</sub>';
+      const stretch = e.eps ? Mechanics.integral(r.service[i].fields[k].N, [e.eps], e.L) : 0;
+      if (Math.abs(stretch) > 1e-12)
+        extra(tag, tr('elongazione asta') + ' N' + sub(first + tag) + 'ε' + sub(tag) + 'L' + sub(tag), known(stretch), unknowns.map(() => ''));
+      if (r.workX[i].some(row => Math.abs(row[k].axial) > 1e-12) || Math.abs(w0.axial) > 1e-12)
+        extra(tag, tr('deformabilità assiale') + ' ∫N' + sub(first + tag) + '(N' + sub('o' + tag) + '+XN' + sub('x' + tag) + ')/EA dx',
+              blank(w0.axial), unknowns.map((_, j) => blankFlex(r.workX[i][j][k].axial, j)));
+      if (e.springI || e.springJ)
+        extra(tag, tr('molla asta') + ' W' + sub(first + tag) + '(W' + sub('o' + tag) + '+XW' + sub('x' + tag) + ')/k' + sub(tag),
+              blank(w0.spring), unknowns.map((_, j) => blankFlex(r.workX[i][j][k].spring, j)));
+    });
+    r.support0[i].forEach((p, n) => {
+      const symbol = p.label.replace('_', '<sub>' + first) + '</sub>', sub = '<sub>' + esc(p.node) + '</sub>';
+      if (p.stiffness)
+        extra(p.node, tr('molla del vincolo') + ' ' + symbol + '(' + name(p.label.replace('_', '_o')) + '+X' + name(p.label.replace('_', '_x')) + ')/k' + sub,
+              blank(p.spring), unknowns.map((_, j) => blankFlex(r.supportX[i][j][n].spring, j)));
+      if (p.moved)
+        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ']['HVW'.indexOf(p.label[0])] + sub, known(p.settle), unknowns.map(() => ''));
+    });
+    extra('', tr('totali'), known(r.delta[i]), unknowns.map((_, j) => flex(r.flexibility[i][j], j)));
+    extra('', tr('iperstatica') + ' ' + name(X(i) + '=' + d.label), fmt(r.X[i]) + d.unit, unknowns.map(() => ''));
+    return `<h3>${tr('Quadro contributi PLV per iperstatica')} ${name(X(i) + '=' + d.label)}</h3>
+      <div class="scroll"><table class="quadro"><thead><tr>${heads.map(t => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${
+        rows}</tbody></table></div>`;
+  }
+  // Sviluppi di calcolo: every non-zero integral of the sheet, with its primitive.
+  function developments(r, i, fmt, xi) {
+    const unknowns = r.free.map(j => r.descriptors[j]), oi = order(unknowns[i]), many = unknowns.length > 1;
+    const limits = L => '<sub>0</sub><sup>' + lengthOf(L, fmt) + '</sup>';
+    const line = (tag, index, integrand, f, m, factor, value, unit) =>
+        'L<sup>' + index + '</sup><sub>' + esc(tag) + '</sub> = ∫' + limits(integrand.L) + ' (' +
+        polynomial(integrand.p, f, m, fmt) + ') ' + factor + ' dx = [' + polynomial(primitive(integrand.p), f, m + 1, fmt) + ']' +
+        limits(integrand.L) + ' ' + factor + ' = ' + fmt(value) + unit;
+    const lines = [];
+    r.elements.forEach((e, k) => {
+      const mi = r.service[i].fields[k].M, tag = e.a + e.b, stiff = Math.abs(e.ei - 1) < 1e-12 ? '1/EJ' : '1/(' + fmt(e.ei) + 'EJ)';
+      unknowns.forEach((u, j) => {
+        const value = r.workX[i][j][k].bend;
+        if (Math.abs(value) > 1e-12)
+          lines.push(line(tag, many ? (i + 1) + '' + (j + 1) : 'XX', {p: product(mi, r.service[j].fields[k].M), L: e.L}, 0,
+                          oi + order(u), stiff, value, power('b', 1 + oi + order(u)) + '/EJ'));
+      });
+      const bend = r.work0[i][k].bend, curvature = Mechanics.integral(mi, [e.kappa], e.L);
+      if (Math.abs(bend) > 1e-12)
+        lines.push(line(tag, many ? (i + 1) + 'o' : 'Xo', {p: product(mi, r.primary.fields[k].M), L: e.L}, 1, 1 + oi, stiff, bend,
+                        unitOf(1, 2 + oi)));
+      if (Math.abs(curvature) > 1e-12)
+        lines.push(line(tag, many ? (i + 1) + 'θ' : 'Xθ', {p: mi, L: e.L}, 0, oi, 'θ<sub>' + esc(tag) + '</sub>', curvature,
+                        unitOf(1, 2 + oi)));
+    });
+    return lines.length ? '<div class="formula developments">' + lines.join('<br>') + '</div>' : '';
+  }
+
+  function render(host, model, r, ui, onChange) {
+    const fmt = ui.decimals ? NumericDisplay.decimal : NumericDisplay.fraction;
+    const section = CrossSection.evaluate(model, r);
+    const available = tabs.filter(([key]) => key !== 'section' || section);
+    if (!available.some(([key]) => key === ui.tab)) ui.tab = 'diagrams';
+    const unknowns = r.free.map(j => r.descriptors[j]);
+    const xi = i => 'X' + String(i + 1);
+    const card = unknowns.length ? unknowns.map((d,i)=>
+      `<div class="result-card"><div class="cap">${tr('Incognita iperstatica')} ${unknowns.length > 1 ? xi(i) : 'X'} = ${name(d.label)}</div>
+        <div class="big">${fmt(r.X[i])} <small>${d.unit}</small></div></div>`
+    ).join('') : '<div class="result-card"><div class="cap">' + tr('Struttura isostatica') + '</div><strong>' + tr('Soluzione dall’equilibrio') + '</strong></div>';
+    const stageNames = [
+      ['final', tr('Struttura finale')], ['primary', tr('Struttura principale')],
+      ...unknowns.map((d, i) => [String(i), tr('Servizio') + ' ' + (unknowns.length > 1 ? (i + 1) + ' · ' : '· ') + d.label.replace('_', ' ') + ' = 1'])
+    ];
+    const state = stateFor(r, ui.stage), comp = ui.comp, units = comp === 'M' ? 'Fb' : 'F';
+    const components = ['N','T','M'];
+    const names = {all: tr('Tutti'), N: tr('N · Normale'), T: tr('T · Taglio'), M: tr('M · Momento')};
+    const shown = comp==='all' ? components : [comp];
+    const nav = `<div class="result-nav">${
+        available.map(([key, title]) => `<button data-tab="${key}" class="${ui.tab === key ? 'on' : ''}">${tr(title)}</button>`)
+            .join('')}</div>`;
+    const stateSelect = `<select id="report-stage" aria-label="${tr('Struttura da analizzare')}">${
+        stageNames.map(([v, t]) => `<option value="${v}" ${ui.stage === v ? 'selected' : ''}>${esc(t)}</option>`)
+            .join('')}</select>`;
+    const stageInfo = ui.stage === 'final' ?
+        tr('Azioni interne dopo la sovrapposizione.') :
+        ui.stage === 'primary' ?
+        tr('Carichi assegnati sul sistema rilasciato. Tutte le incognite iperstatiche valgono zero.') :
+        tr('Sistema rilasciato con {0} = +1 {1}. Tutte le altre incognite e i carichi assegnati valgono zero.',
+           unknowns[+ui.stage].label, unknowns[+ui.stage].unit);
+    const plots = [];
+    const plot = (id, options, caption = '', wide = false) => {
+      plots.push([id, options]);
+      return `<figure class="plot ${wide || r.elements.length > 5 ? 'complex' : ''}"><svg id="${id}"></svg>${
+          caption ? '<figcaption>' + caption + '</figcaption>' : ''}</figure>`;
+    };
+    let body = '';
+    if (ui.tab === 'diagrams') {
+      const sections = r.elements.map((e, i) => {
+        const field = c => Draft.diagramField(model.members[i],state.fields[i],c);
+        if (comp==='all') return [e.a + e.b,lengthOf(e.L, fmt),...components.map(c=>plain(field(c), fmt))];
+        const p = field(comp), ord = Draft.ordinates(p, e.L);
+        return [
+          e.a + e.b, lengthOf(e.L, fmt), plain(p, fmt), fmt(ord[0][1]), fmt(ord[1][1]),
+          ord.length > 2 ? fmt(ord[2][1]) + ' in s = ' + fmt(ord[2][0]) : '—'
+        ];
+      });
+      const controls = ['all',...components].map(c=>
+        `<button class="${c===comp?'active':''}" aria-pressed="${c===comp}" data-comp="${c}">${names[c]}</button>`
+      ).join('');
+      const heads = comp==='all' ? [tr('Asta'),'L','N(s) [F]','T(s) [F]','M(s) [Fb]'] :
+        [tr('Asta'),'L',comp+'(s) ['+units+']',comp+'(0)',comp+'(L)',tr('Estremo interno')];
+      body = `<div class="result-bar">${stateSelect}<div class="seg" aria-label="${tr('Azione interna')}">${controls}</div></div>
+        <div class="${comp==='all'?'diagram-sheet':'result-grid'}">${
+          shown.map(c => plot('result-plot-' + c, {state, component: c, showLoads: ui.showLoads, reduced: ui.stage !== 'final'})).join('')
+        }<div class="diagram-notes">${card}
+        <p class="subtext">${name(stageInfo)}</p><label class="check"><input id="show-loads" type="checkbox" ${ui.showLoads?'checked':''}> ${tr('Mostra i carichi sullo schema')}</label>
+        <p class="help">${tr('Diagrammi in multipli di F per normale e taglio e di Fb per il momento. Le ordinate positive sono disegnate sul lato tratteggiato. Nel diagramma M la curva si trova sul lato delle fibre tese.')}</p></div></div>
+        ${memberEquations(model, r, ui.member, fmt, xi)}
+        <details ${comp==='all'?'':'open'}><summary>${tr('Equazioni e valori di tutte le aste')} · ${esc(stageNames.find(([v]) => v === ui.stage)[1])}</summary>${table(heads,sections)}
+        <p class="subtext">${tr('Ascissa s in unità di b dal primo al secondo nodo dell’asta. I segni di M(s) seguono il tratteggio scelto per ciascuna asta.')}</p></details>`;
+    } else if (ui.tab === 'reactions') {
+      const reactions = r.descriptors.flatMap(
+          (d, i) => d.kind === 'r' && !d.artificial && (ui.stage === 'final' || !r.free.includes(i)) ?
+              [[d.label, fmt(state.vector[i]) + ' ' + d.unit]] : []);
+      const value = (v, unit) => Math.abs(v) < 1e-12 ? '0' : fmt(v) + ' ' + unit;
+      const ends = endActions(r, state).flat().map(a => [
+        a.from + a.to, a.from, value(a.h, 'F'), value(a.v, 'F'), value(a.w, 'Fb')
+      ]);
+      body = `<div class="result-bar">${stateSelect}</div>
+        <div class="result-grid reactions">${plot('reactions-plot', {state, exploded: true}, '', true)}<div class="diagram-notes">${card}
+        <p class="subtext">${name(stageInfo)}</p>
+        <p class="help">${tr('Ogni asta è isolata dai nodi. Le frecce mostrano le forze e le coppie che i nodi le trasmettono, con il loro verso effettivo e il valore in multipli di F e di Fb.')}</p>
+        <h4>${tr('Reazioni vincolari')}</h4>${reactions.length ? table([tr('Componente'), tr('Valore')], reactions) : '<p class="subtext">' + tr('Corpo libero in equilibrio.') + '</p>'}
+        </div></div>
+        <details><summary>${tr('Azioni dei nodi sulle aste')}</summary>${
+          table([tr('Asta'), tr('Estremo'), 'H → [F]', 'V ↑ [F]', 'W ↺ [Fb]'], ends)}
+        <p class="subtext">${name(tr('H_AB, V_AB e W_AB agiscono sull’asta AB nell’estremo A, positive verso destra, verso l’alto e in senso antiorario.'))}</p></details>`;
+    } else if (ui.tab === 'section') {
+      body = sectionSheet(model, section, fmt, ui.decimals);
+    } else if (ui.tab === 'equilibrium') {
+      body = `<h3>${tr('Equilibrio ai nodi')}</h3><p>${name(tr('Per ogni nodo si impongono ΣFₓ = 0, ΣFᵧ = 0 e, se trasmette coppie, ΣM = 0. Le incognite d’asta sono lo sforzo normale N_AB = N(0) e le coppie di estremità W_AB = −M(0) e W_BA = M(L), positive se antiorarie sull’asta. Agli estremi incernierati il momento vale zero. Ogni pattino o carrello interno aggiunge l’equazione che annulla la forza trasmessa lungo lo scorrimento.'))}</p>
+      <div class="formula">N(s) = N(0) − p s<br>T(0) = [M(L) − M(0)] / L − q L / 2<br>T(s) = T(0) + q s<br>M(s) = M(0) + T(0) s + q s² / 2</div>
+      <p class="subtext">${tr('p e q sono qui le componenti del carico distribuito lungo l’asta e di traverso. Il momento locale è positivo con fibre tese a destra andando dal primo al secondo nodo.')}</p>
+      <h3>${tr('Sistema assemblato')}</h3><p>${tr('{0} equazioni indipendenti e {1} incognite. Grado di iperstaticità {2}.', r.rowLabels.length,
+          r.descriptors.length, '<strong>' + r.free.length + '</strong>')}</p>${
+          r.floating ?
+              '<p class="help">' + tr('Per il corpo libero si fissano tre moti rigidi di riferimento. Le tre reazioni ausiliarie, indicate con *, sono nulle.') + '</p>' :
+              ''}
+      ${
+          table(
+              [tr('Equazione'), ...r.descriptors.map(d => d.label + (d.artificial ? '*' : '')), tr('Termine noto')],
+              r.equations.map((row, i) => [r.rowLabels[i].replace('scorrimento in', tr('scorrimento in')), ...row.map(fmt)]))}
+      <h3>${tr('Soluzioni dei sistemi statici')}</h3><p class="help">${tr('Principale: carichi reali con X = 0. In ogni servizio si annullano i carichi reali e si assegna +1 alla corrispondente incognita.')}</p>
+      ${
+          table(
+              [
+                tr('Incognita'), tr('Unità'), tr('Principale'), ...unknowns.map((_, i) => tr('Servizio') + ' ' + (i + 1)), tr('Finale')
+              ],
+              r.descriptors.map(
+                  (d, i) =>
+                      [d.label + (d.artificial ? '*' : ''), d.unit,
+                       ...[r.primary, ...r.service, r.final].map(s => fmt(s.vector[i]))]))}`;
+    } else if (!unknowns.length) {
+      body =
+          '<h3>' + tr('Struttura isostatica') + '</h3><p>' + tr('Le equazioni di equilibrio determinano tutte le reazioni e le azioni interne. La struttura principale coincide con quella finale.') + '</p>';
+    } else {
+      const many = unknowns.length > 1, X = i => many ? xi(i) : 'X';
+      const choices = unknowns.map((d, i) => `<li><strong>${name(X(i) + ' = ' + d.label)}</strong> · ${esc(release(d, model))}</li>`).join('');
+      body = `<h3>${tr('Schema di calcolo iperstatico')}</h3><ul class="choices">${choices}</ul>
+        <div class="diagram-sheet">${
+          plot('plv-scheme', {schema: true, reduced: true}, tr('Schema di calcolo iperstatico')) +
+          plot('plv-primary', {state: r.primary, component: 'M', reduced: true}, 'M<sub>o</sub> ' + tr('flessione da carichi assegnati')) +
+          unknowns.map((d, i) => plot('plv-service-' + i, {state: r.service[i], component: 'M', reduced: true},
+              'M<sub>' + (many ? i + 1 : 'x') + '</sub> ' + tr('flessione da iperstatica') + ' ' + X(i) + '=1')).join('')}</div>
+        <p class="help">${name(tr('Il lavoro virtuale del servizio misura lo spostamento relativo lungo il rilascio, che nella struttura reale è nullo: δ_o + Σ f X = 0.'))} ${
+          model.axial ? tr('Deformabilità assiale e flessionale attive.') : tr('Si trascura la deformabilità assiale elastica.')} ${
+          tr('I momenti sono positivi con fibre tese a destra percorrendo l’asta nel verso della freccia →, e l’ascissa x parte dalla prima lettera.')}</p>
+        ${unknowns.map((_, i) => workSheet(model, r, i, fmt, xi) +
+            '<details open><summary>' + tr('Sviluppi di calcolo iperstatica') + (many ? ' ' + xi(i) : '') + '</summary>' + developments(r, i, fmt, xi) + '</details>').join('')}
+        <h3>${tr('Soluzione e sovrapposizione')}</h3><div class="formula">${
+          r.flexibility.map((row, i) => fmt(r.delta[i]) + row.map((v, j) => (v < 0 ? ' − ' : ' + ') + fmt(Math.abs(v)) + ' ' + X(j)).join('') + ' = 0').join('<br>')}<br>${
+          r.X.map((x, j) => name(X(j) + ' = ' + unknowns[j].label) + ' = ' + fmt(x) + ' ' + unknowns[j].unit).join(' · ')}</div>
+        <p>${name(tr('Per ciascuna azione S ∈ {N, T, M} il diagramma finale si ottiene da S = S_o + Σ X S_x.'))}</p>`;
+    }
+    host.innerHTML = nav + '<div class="report-body">' + body + '</div>';
+    host.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => onChange({tab: b.dataset.tab}));
+    host.querySelectorAll('[data-comp]').forEach(b => b.onclick = () => onChange({comp: b.dataset.comp}));
+    const select = host.querySelector('#report-stage');
+    if (select)
+      select.onchange = () => onChange({stage: select.value});
+    const member = host.querySelector('#member-equations');
+    if (member)
+      member.onchange = () => onChange({member: Number(member.value)});
+    const overlay = host.querySelector('#show-loads');
+    if (overlay)
+      overlay.onchange = () => onChange({showLoads: overlay.checked});
+    const sectionPlot = host.querySelector('#section-plot');
+    if (sectionPlot && section)
+      Draft.section(sectionPlot, model.section, section, sectionPlot.clientWidth || 360, sectionPlot.clientHeight || 330, fmt);
+    for (const [id, options] of plots) {
+      const svg = host.querySelector('#' + id), w = Math.max(220, svg.clientWidth), h = svg.clientHeight || 300;
+      if (options.exploded)
+        Draft.reactions(svg, model, r, endActions(r, options.state), w, h, ui.decimals);
+      else
+        Draft.draw(svg, model, Draft.viewport(model.nodes, w, h, Boolean(options.schema)), {result: r, decimals: ui.decimals, ...options});
+    }
+  }
+  return {render, endActions, polynomial, reversed};
+})();
+if (typeof module !== 'undefined')
+  module.exports = Report;
+
+</script><script>
+// Editor viewport in SVG coordinates. All gestures act on the same transform as node picking.
+const BoardNavigation = (() => {
+  function point(svg, event) {
+    const p = svg.createSVGPoint();
+    p.x = event.clientX;
+    p.y = event.clientY;
+    return p.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  function attach(svg, currentView, handActive, repaint) {
+    const pointers = new Map();
+    function transform(from, to, factor) {
+      const view = currentView();
+      const scale = Math.max(view.fitScale / 32, Math.min(view.fitScale * 32, view.scale * factor));
+      const ratio = scale / view.scale;
+      view.ox = to.x - (from.x - view.ox) * ratio;
+      view.oy = to.y - (from.y - view.oy) * ratio;
+      view.scale = scale;
+      repaint();
+    }
+
+    function gesture() {
+      const [a, b] = pointers.values();
+      if (!b) return {center: a, distance: 0};
+      return {
+        center: {x: (a.x+b.x)/2, y: (a.y+b.y)/2},
+        distance: Math.hypot(a.x-b.x, a.y-b.y)
+      };
+    }
+
+    svg.addEventListener('pointerdown', event => {
+      if (!handActive() || event.button !== 0 || pointers.size >= 2) return;
+      event.preventDefault();
+      pointers.set(event.pointerId, point(svg, event));
+      svg.setPointerCapture(event.pointerId);
+      svg.classList.add('dragging');
+    });
+    svg.addEventListener('pointermove', event => {
+      if (!pointers.has(event.pointerId)) return;
+      const before = gesture();
+      pointers.set(event.pointerId, point(svg, event));
+      const after = gesture();
+      const factor = before.distance > 1 && after.distance > 1 ? after.distance / before.distance : 1;
+      transform(before.center, after.center, factor);
+    });
+    function finish(event) {
+      pointers.delete(event.pointerId);
+      if (!pointers.size) svg.classList.remove('dragging');
+    }
+    svg.addEventListener('pointerup', finish);
+    svg.addEventListener('pointercancel', finish);
+    svg.addEventListener('lostpointercapture', event => {
+      if (event.target === svg) finish(event);
+    });
+    svg.addEventListener('wheel', event => {
+      if (!event.deltaY) return;
+      event.preventDefault();
+      const anchor = point(svg, event);
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? currentView().height : 1;
+      const power = Math.max(-1, Math.min(1, -event.deltaY * unit * .002));
+      transform(anchor, anchor, Math.exp(power));
+    }, {passive: false});
+
+    return {
+      zoom(factor) {
+        const {width, height} = currentView();
+        const center = {x: width/2, y: height/2};
+        transform(center, center, factor);
+      }
+    };
+  }
+  return {point, attach};
+})();
+if (typeof module !== 'undefined') module.exports = BoardNavigation;
+
+</script><script>
+(() => {
+  const $ = s => document.querySelector(s), {esc} = Draft, tr = I18n.t;
+  const paths = {
+    folder: 'M3 7h6l2 2h10l-2 10H3z M3 7V5h6l2 2h8v2',
+    save: 'M4 3h13l3 3v15H4z M8 3v6h8V3 M8 21v-8h8v8',
+    layers: 'm3 8 9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5',
+    play: 'm8 4 12 8-12 8z',
+    draft: 'M3 20 11 4l10 16H3z M8 17l3-6 4 6z',
+    sliders: 'M3 6h7m5 0h6M3 17h12m4 0h2 M10 3v6m5 5v6',
+    wave: 'M2 16h4l4-11 4 15 3-9h5',
+    select: 'M5 3l14 10-7 1-3 7z',
+    node: 'M12 2v5m0 10v5M2 12h5m10 0h5 M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8',
+    edge: 'M5 17 17 5 M3 17h4v4H3z M17 3h4v4h-4z',
+    pan: 'M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v6c0 5-2 8-7 8-3 0-5-2-7-5l-3-5a1.6 1.6 0 0 1 2.5-2L8 13z',
+    zoomIn: 'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M6 10h8 M10 6v8',
+    zoomOut: 'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M6 10h8',
+    fit: 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',
+    undo: 'M9 5 3 10l6 5 M4 10h10a6 6 0 0 1 6 6v3'
+  };
+  const icon = k => `<svg class="icon" viewBox="0 0 24 24" fill="${
+      k === 'play' ?
+          'currentColor' :
+          'none'}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${
+      paths[k]}"/></svg>`;
+  document.querySelectorAll('[data-icon]').forEach(i => i.outerHTML = icon(i.dataset.icon));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  let model = clone(Models.examples[0]), result = null, problem = '', selection = '', tool = 'select',
+      first = '', view, step = Models.examples[0].grid, history = [], ui = {tab: 'diagrams', stage: 'final', comp: 'all', decimals: false};
+  const fmt = value => ui.decimals ? NumericDisplay.decimal(value) : NumericDisplay.fraction(value);
+  let pointer = null;
+  let fitNeeded = true;
+  const supports = {
+    free: 'Libero',
+    pin: 'Cerniera a terra',
+    rollerY: 'Carrello · reazione verticale',
+    rollerX: 'Carrello · reazione orizzontale',
+    sliderY: 'Doppio pendolo · scorre in orizzontale',
+    sliderX: 'Doppio pendolo · scorre in verticale',
+    fixed: 'Incastro'
+  };
+  // Connection of a beam end to its node: [couple released, sliding mode].
+  const connections = {
+    rigid: [false, '', 'Continuo'],
+    hinge: [true, '', 'Cerniera'],
+    padNormal: [false, 'normal', 'Pattino · scorre di traverso all’asta'],
+    padAxis: [false, 'axis', 'Pattino · scorre lungo l’asta'],
+    padIncl: [false, 'incl', 'Pattino · piano inclinato'],
+    rollerNormal: [true, 'normal', 'Carrello · scorre di traverso all’asta'],
+    rollerAxis: [true, 'axis', 'Carrello · scorre lungo l’asta'],
+    rollerIncl: [true, 'incl', 'Carrello · piano inclinato']
+  };
+  const connectionOf = (e, end) => Object.keys(connections).find(
+      k => connections[k][0] === Boolean(e['h' + end.toLowerCase()]) && connections[k][1] === (e['slide' + end] || ''));
+  const endLoadKeys = ['fxI', 'fyI', 'mI', 'fxJ', 'fyJ', 'mJ'];
+  const names = {select: 'Seleziona', node: 'Nodo', edge: 'Asta', pan: 'Mano'};
+  const tips = {
+    select: 'Seleziona un nodo o un’asta per modificarne le proprietà.',
+    node: 'Tocca la griglia per inserire un nodo. Puoi regolare le coordinate nelle proprietà.',
+    edge: 'Seleziona due nodi in sequenza per collegarli con un’asta.',
+    pan: 'Trascina per spostare la vista. Usa le lenti, la rotellina o due dita per lo zoom.'
+  };
+  const obj = () => selection[0] === 'n' ? model.nodes[+selection.slice(1)] :
+      selection[0] === 'e'               ? model.members[+selection.slice(1)] :
+                                           model;
+  function remember() {
+    history.push(JSON.stringify(model));
+    if (history.length > 60)
+      history.shift();
+  }
+  function resetResult() {
+    result = null;
+    problem = '';
+    ui.stage = 'final';
+  }
+  function change(fn, fit = false) {
+    remember();
+    fn();
+    resetResult();
+    fitNeeded = fit;
+    render();
+  }
+  function load(m) {
+    remember();
+    model = clone(m);
+    step = model.grid || .5;
+    selection = '';
+    first = '';
+    tool = 'select';
+    fitNeeded = true;
+    calculate();
+  }
+  function calculate() {
+    resetResult();
+    try {
+      result = Mechanics.solve(model);
+    } catch (err) {
+      problem = err.message;
+    }
+    render();
+  }
+  function options(items, value) {
+    return items
+        .map(
+            ([v, t]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${
+                esc(t)}</option>`)
+        .join('');
+  }
+  function field(key, title, value) {
+    const shown = ui.decimals ? NumericDisplay.plain(value) : NumericDisplay.inputFraction(value);
+    return `<label>${title}<input type="text" data-numeric data-prop="${key}" value="${esc(shown)}" required></label>`;
+  }
+  function check(key, title, value) {
+    return `<label class="check"><input type="checkbox" data-prop="${key}" ${value ? 'checked' : ''}>${
+        title}</label>`;
+  }
+  function select(key, title, items, value) {
+    return `<label class="full-field">${title}<select data-prop="${key}">${
+        options(items, value)}</select></label>`;
+  }
+  function releaseList() {
+    const items = [['', tr('Automatica')]];
+    for (const n of model.nodes)
+      Mechanics.supportAxes[n.support].forEach(
+          d => items.push(['r/' + n.id + '/' + d, ['H', 'V', 'W'][d] + '_' + n.id + tr(' · reazione in {0}', n.id)]));
+    for (const e of model.members) {
+      const id = e.a + '/' + e.b + '/', tag = e.a + '–' + e.b;
+      items.push([id + 'n', 'N_' + e.a + e.b + tr(' · sforzo normale di {0}', tag)]);
+      if (e.type === 'beam' && !e.hi)
+        items.push([id + 'mi', 'W_' + e.a + e.b + tr(' · coppia in {0} su {1}', e.a, tag)]);
+      if (e.type === 'beam' && !e.hj)
+        items.push([id + 'mj', 'W_' + e.b + e.a + tr(' · coppia in {0} su {1}', e.b, tag)]);
+    }
+    return items;
+  }
+  // Elastic stiffness of each restrained component of a support.
+  function supportDetails(n) {
+    const axes = Mechanics.supportAxes[n.support];
+    if (!axes.length)
+      return '';
+    const springs = [['kx', tr('k orizzontale [EJ/b³]')], ['ky', tr('k verticale [EJ/b³]')], ['kr', tr('k rotazionale [EJ/b]')]];
+    const moves = [['ux', tr('u orizzontale [Fb³/EJ]')], ['uy', tr('v verticale [Fb³/EJ]')], ['ur', tr('φ rotazione ↺ [Fb²/EJ]')]];
+    return '<details' + (axes.some(d => n[springs[d][0]] || n[moves[d][0]]) ? ' open' : '') +
+        '><summary>' + tr('Molle e cedimenti del vincolo') + '</summary><p class="help">' +
+        tr('Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.') + '</p><div class="props">' +
+        axes.map(d => field(springs[d][0], springs[d][1], n[springs[d][0]] || 0)).join('') +
+        '</div><p class="help">' + tr('Spostamento imposto al vincolo, positivo verso destra, verso l’alto o in senso antiorario.') +
+        '</p><div class="props">' +
+        axes.map(d => field(moves[d][0], moves[d][1], n[moves[d][0]] || 0)).join('') + '</div></details>';
+  }
+  // Section check of the exam sheets: reference values, beam, node, width profile and point *.
+  function sectionDetails() {
+    const s = model.section, ref = model.ref || {b: 1000, F: 1000};
+    const beams = model.members.filter(e => e.type === 'beam');
+    const directions = [['', tr('Nessuna verifica')], ...beams.flatMap(e => [[e.a + '/' + e.b, e.a + ' → ' + e.b], [e.b + '/' + e.a, e.b + ' → ' + e.a]])];
+    const plain = ui.decimals ? NumericDisplay.plain : NumericDisplay.inputFraction;
+    const text = s ? s.profile.map(p => p.map(plain).join('  ')).join('\n') : '';
+    return `<details class="model-opts"${s ? ' open' : ''}><summary>${tr('Sezione e tensioni')}</summary><div class="props">
+      <label>b [mm]<input id="ref-b" value="${esc(plain(ref.b))}"></label><label>F [N]<input id="ref-F" value="${esc(plain(ref.F))}"></label>
+      <label class="span2">${tr('Trave, con il lembo inferiore a destra andando da')}<select id="section-member">${
+        options(directions, s ? s.from + '/' + s.to : '')}</select></label>${s ? `
+      <label>${tr('Sezione nel nodo')}<select id="section-at">${options([[s.from, s.from], [s.to, s.to]], s.at)}</select></label>
+      <label>${tr('Quota del punto * [mm]')}<input id="section-cut" value="${esc(plain(s.cut))}"></label>
+      <label class="span2">${tr('Profilo dal lembo inferiore: quota y e larghezza [mm], un punto per riga')}<textarea id="section-profile" rows="7" spellcheck="false">${
+        esc(text)}</textarea></label>` : ''}</div>${
+      s ? '<p class="help">' + tr('La sezione è simmetrica rispetto all’asse verticale. Ripeti la stessa quota per un gradino. Due larghezze diverse a quote diverse danno un tratto inclinato.') + '</p>' : ''}</details>`;
+  }
+  function sectionHandlers() {
+    const invalid = (input, message) => {
+      input.setCustomValidity(message);
+      input.reportValidity();
+      input.oninput = () => input.setCustomValidity('');
+    };
+    for (const key of ['b', 'F']) {
+      const input = $('#ref-' + key);
+      if (input) input.onchange = () => {
+        const value = NumericDisplay.parse(input.value);
+        if (!(value > 0)) return invalid(input, tr('Inserisci un valore positivo.'));
+        change(() => { model.ref = {...(model.ref || {b: 1000, F: 1000}), [key]: value}; });
+      };
+    }
+    if ($('#section-member')) $('#section-member').onchange = e => {
+      const [from, to] = e.target.value.split('/');
+      change(() => {
+        if (!to) delete model.section;
+        else model.section = {
+          cut: 15, profile: [[0, 20], [10, 20], [10, 6], [50, 6], [50, 40], [60, 40]], ...model.section, from, to,
+          at: model.section && [from, to].includes(model.section.at) ? model.section.at : from
+        };
+        if (to && !model.ref) model.ref = {b: 1000, F: 1000};
+      });
+    };
+    if ($('#section-at')) $('#section-at').onchange = e => change(() => { model.section.at = e.target.value; });
+    if ($('#section-cut')) $('#section-cut').onchange = e => {
+      const value = NumericDisplay.parse(e.target.value);
+      if (!Number.isFinite(value)) return invalid(e.target, tr('Inserisci la quota del punto in mm.'));
+      change(() => { model.section.cut = value; });
+    };
+    if ($('#section-profile')) $('#section-profile').onchange = e => {
+      const profile = e.target.value.split('\n').map(row => row.trim()).filter(Boolean)
+          .map(row => row.split(/[\s;]+/).map(NumericDisplay.parse));
+      if (!CrossSection.valid(profile))
+        return invalid(e.target, tr('Ogni riga contiene quota e larghezza, con quote crescenti dal lembo inferiore.'));
+      change(() => { model.section.profile = profile; });
+    };
+  }
+  function inspector() {
+    const o = obj(), isNode = selection[0] === 'n', isEdge = selection[0] === 'e';
+    const choices = [
+      ['', tr('Modello completo')], ...model.nodes.map((n, i) => ['n' + i, tr('Nodo {0}', n.id)]),
+      ...model.members.map((e, i) => ['e' + i, tr('Asta {0}', e.a + '–' + e.b)])
+    ];
+    let html = '<label class="cap" for="object">' + tr('Selezione') + '</label><select class="object" id="object">' +
+        options(choices, selection) + '</select>';
+    if (isNode) {
+      html += '<span class="cap">' + tr('Nome') + '</span><label class="full-field">' + tr('Lettera del nodo sulla traccia') +
+          '<input id="node-name" maxlength="14" autocomplete="off" value="' +
+          esc(o.id) + '"></label><span class="cap">' + tr('Geometria') + '</span><div class="props">' + field('x', 'x [b]', o.x) +
+          field('y', 'y [b]', o.y) + '</div><span class="cap">' + tr('Vincolo esterno') + '</span>' +
+          select('support', tr('Tipo di appoggio'), Object.entries(supports).map(([k, v]) => [k, tr(v)]), o.support) + supportDetails(o) +
+          '<span class="cap">' + tr('Carichi nodali') + '</span><div class="props">' + field('fx', 'H [F]', o.fx) +
+          field('fy', 'V [F]', o.fy) + field('m', tr('Coppia W ↺ [Fb]'), o.m) + '</div>';
+    } else if (isEdge) {
+      html += '<span class="cap">' + tr('Elemento') + '</span>' +
+          select('type', tr('Tipo'), [['beam', tr('Trave')], ['bar', tr('Biella')]], o.type);
+      html += '<span class="cap">' + tr('Tratteggio') + '</span>' +
+          select('fiberSide', tr('Fibre tese per M positivo · {0}', esc(o.a) + ' → ' + esc(o.b)),
+                 [['right', tr('A destra')], ['left', tr('A sinistra')]], o.fiberSide);
+      if (o.type === 'beam') {
+        html += '<span class="cap">' + tr('Collegamenti ai nodi') + '</span>';
+        for (const [end, id] of [['I', o.a], ['J', o.b]]) {
+          html += select('conn' + end, tr('In {0}', esc(id)), Object.entries(connections).map(([k, v]) => [k, tr(v[2])]),
+                         connectionOf(o, end));
+          if (o['slide' + end] === 'incl')
+            html += '<div class="props">' + field('slide' + end + 'dx', tr('Piano in {0} · Δx', esc(id)), o['slide' + end + 'dx']) +
+                field('slide' + end + 'dy', 'Δy', o['slide' + end + 'dy']) + '</div>';
+        }
+        html += '<span class="cap">' + tr('Carico uniforme · assi globali') + '</span><div class="props">' +
+            field('qx', tr('p lungo x [F/b]'), o.qx) + field('qy', tr('q lungo y [F/b]'), o.qy) + '</div>';
+      }
+      if (o.type === 'beam') {
+        html += '<details' + (endLoadKeys.some(k => o[k]) ? ' open' : '') +
+            '><summary>' + tr('Carichi su un solo lato del nodo') + '</summary><p class="help">' +
+            tr('Forze e coppie applicate all’estremo dell’asta, dalla parte dell’asta rispetto a cerniere, pattini e carrelli.') + '</p>';
+        for (const [end, from, to] of [['I', o.a, o.b], ['J', o.b, o.a]]) {
+          const tag = '<sub>' + esc(from) + esc(to) + '</sub>';
+          html += '<div class="props">' + field('fx' + end, 'H' + tag + ' [F]', o['fx' + end] || 0) +
+              field('fy' + end, 'V' + tag + ' [F]', o['fy' + end] || 0) +
+              field('m' + end, 'W' + tag + ' ↺ [Fb]', o['m' + end] || 0) + '</div>';
+        }
+        html += '</details>';
+      }
+      if (o.type === 'beam' && !(o.hi && o.hj))
+        html +=
+            '<details><summary>' + tr('Molle rotazionali agli estremi') + '</summary><p class="help">' +
+            tr('Rigidezza tra asta e nodo in EJ/b. Il valore 0 mantiene il collegamento rigido.') + '</p><div class="props">' +
+            (o.hi ? '' : field('springI', tr('k in {0}', esc(o.a)), o.springI || 0)) +
+            (o.hj ? '' : field('springJ', tr('k in {0}', esc(o.b)), o.springJ || 0)) +
+            '</div></details>';
+      html += '<span class="cap">' + tr('Rigidezza') + '</span><div class="props">' +
+          (o.type === 'beam' ? field('ei', tr('Rigidezza [EJ]'), o.ei) : '') +
+          field('ea', 'EA [EJ/b²]', o.ea) +
+          '</div><details' + (o.eps || o.kappa ? ' open' : '') + '><summary>' + tr('Deformazioni impresse') + '</summary><div class="props">' +
+          field('eps', 'ε [Fb²/EJ]', o.eps) + (o.type === 'beam' ? field('kappa', 'θ [Fb/EJ]', o.kappa) : '') +
+          '</div></details>';
+    } else {
+      if (typeof model.note === 'string') html += '<p class="help">' + esc(tr(model.note)) + '</p>';
+      const restraint = model.nodes.filter(n => n.support !== 'free').length;
+      html +=
+          `<div class="setting"><span>${tr('Schema')}</span><strong>${tr('Telaio piano')}</strong></div><div class="setting"><span>${tr('Vincoli esterni')}</span><strong>${
+              restraint}</strong></div><div class="setting"><span>${tr('Unità')}</span><strong>F · b · EJ</strong></div><span class="cap">${tr('Metodo delle forze')}</span>` +
+          select('release', tr('Incognita da rilasciare'), releaseList(), model.release) +
+          check('axial', tr('Includi la deformabilità assiale'), model.axial) + sectionDetails() +
+          `<details class="model-opts"><summary>${tr('Impostazioni del disegno')}</summary><div class="props"><label class="span2">${tr('Nome del modello')}<input id="rename" maxlength="70" value="${
+              esc(tr(model.title))}"></label><label>${tr('Passo griglia [b]')}<select id="grid">${
+              options([.1, .25, .5, 1, 2].map(n => [n, fmt(n)]), step)}</select></label></div></details>`;
+    }
+    if (selection)
+      html += '<button class="delete" id="remove">' + (isNode ? tr('Elimina nodo') : tr('Elimina asta')) + '</button>';
+    $('#inspector').innerHTML = html;
+    $('#object').onchange = e => {
+      selection = e.target.value;
+      if (selection[0] === 'e') ui.member = +selection.slice(1);
+      render();
+    };
+    document.querySelectorAll('[data-prop]').forEach(input => input.onchange = () => {
+      const key = input.dataset.prop, numeric = input.hasAttribute('data-numeric');
+      const value = numeric ? NumericDisplay.parse(input.value) : input.type === 'checkbox' ? input.checked : input.value;
+      if (numeric && (!Number.isFinite(value) || (['ei', 'ea'].includes(key) && value <= 0) ||
+          (['springI', 'springJ', 'kx', 'ky', 'kr'].includes(key) && value < 0))) {
+        input.setCustomValidity(tr('Inserisci un decimale o una frazione valida. EA ed EJ devono essere positivi e le molle hanno rigidezza positiva o nulla.'));
+        input.reportValidity();
+        input.oninput = () => input.setCustomValidity('');
+        return;
+      }
+      if (value === o[key]) return;
+      if (key === 'connI' || key === 'connJ') {
+        const end = key.at(-1), [hinge, slide] = connections[value];
+        change(() => {
+          o['h' + end.toLowerCase()] = hinge;
+          o['slide' + end] = slide;
+          if (slide === 'incl' && !Number.isFinite(o['slide' + end + 'dx']))
+            Object.assign(o, {['slide' + end + 'dx']: 1, ['slide' + end + 'dy']: 1});
+          if (hinge)
+            o['spring' + end] = 0;
+          if (!releaseList().some(([v]) => v === model.release))
+            model.release = '';
+        });
+        return;
+      }
+      if (key === 'fiberSide') {
+        remember();
+        o.fiberSide = value;
+        render();
+        return;
+      }
+      change(() => {
+        o[key] = value;
+        if (key === 'hi' && value)
+          o.springI = 0;
+        if (key === 'hj' && value)
+          o.springJ = 0;
+        if (key === 'support')
+          // A settlement needs a restrained component.
+          ['ux', 'uy', 'ur'].forEach((u, d) => {
+            if (!Mechanics.supportAxes[value].includes(d))
+              o[u] = 0;
+          });
+        if (key === 'type' && value === 'bar')
+          Object.assign(o, {qx: 0, qy: 0, kappa: 0, hi: false, hj: false, springI: 0, springJ: 0, slideI: '', slideJ: '',
+                            ...Object.fromEntries(endLoadKeys.map(k => [k, 0]))});
+        if (!releaseList().some(([v]) => v === model.release))
+          model.release = '';
+      }, key === 'x' || key === 'y');
+    });
+    sectionHandlers();
+    if ($('#node-name'))
+      $('#node-name').onchange = e => {
+        const input = e.target, name = input.value.trim(), trial = clone(model);
+        const problem = Models.renameNode(trial, o.id, name);
+        if (problem) {
+          input.setCustomValidity(tr(problem));
+          input.reportValidity();
+          input.oninput = () => input.setCustomValidity('');
+          return;
+        }
+        if (name === o.id) return;
+        // Same structure with other letters: results are recomputed so that they carry the new names.
+        const solved = Boolean(result);
+        remember();
+        model = trial;
+        first = '';
+        if (solved) calculate();
+        else {
+          resetResult();
+          render();
+        }
+      };
+    if ($('#rename'))
+      $('#rename').onchange = e => {
+        const title = e.target.value.trim() || tr('Struttura senza nome');
+        change(() => {
+          model.title = title;
+        });
+      };
+    if ($('#grid'))
+      $('#grid').onchange = e => {
+        step = +e.target.value;
+        render();
+      };
+    if ($('#remove'))
+      $('#remove').onclick = () => change(() => {
+        if (isNode) {
+          model.members = model.members.filter(e => e.a !== o.id && e.b !== o.id);
+          model.nodes.splice(+selection.slice(1), 1);
+        } else
+          model.members.splice(+selection.slice(1), 1);
+        selection = '';
+        first = '';
+        if (!releaseList().some(([v]) => v === model.release))
+          model.release = '';
+      });
+  }
+  function paintCanvas() {
+    Draft.draw($('#canvas'), model, view, {selected: selection, first, step, decimals: ui.decimals});
+    $('#zoom-level').textContent = Math.round(100 * view.scale / view.fitScale) + '%';
+    $('#zoom-out').disabled = view.scale <= view.fitScale / 32;
+    $('#zoom-in').disabled = view.scale >= view.fitScale * 32;
+  }
+  function board() {
+    const svg = $('#canvas'), width = Math.max(300, svg.clientWidth), height = svg.clientHeight;
+    if (fitNeeded || !view) {
+      view = Draft.viewport(model.nodes, width, height, true);
+      view.fitScale = view.scale;
+      fitNeeded = false;
+    } else if (view.width !== width || view.height !== height) {
+      // Keep the world point at the centre when the window changes size.
+      view.ox += (width - view.width) / 2;
+      view.oy += (height - view.height) / 2;
+      view.width = width;
+      view.height = height;
+    }
+    svg.classList.toggle('hand-tool', tool === 'pan');
+    $('#step-label').textContent = fmt(step) + ' b';
+    paintCanvas();
+    $('#tools').innerHTML =
+        Object.entries(names)
+            .map(
+                ([k, title]) => `<button data-tool="${k}" class="${k === tool ? 'active' : ''}" aria-pressed="${
+                    k === tool}">${icon(k)} ${tr(title)}</button>`)
+            .join('') +
+        `<button id="undo" aria-label="${tr('Annulla modifica')}" title="${tr('Annulla modifica')}" ${
+            history.length ? '' : 'disabled'}>${icon('undo')}</button>`;
+    document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+      tool = b.dataset.tool;
+      if (tool !== 'pan' && tool !== 'edge') first = '';
+      render();
+    });
+    $('#undo').onclick = () => {
+      model = JSON.parse(history.pop());
+      selection = '';
+      first = '';
+      resetResult();
+      fitNeeded = true;
+      render();
+    };
+    $('#hint').textContent = first && tool === 'edge' ? tr('Primo nodo {0} · scegli il secondo estremo.', first) : tr(tips[tool]);
+    $('#counts').textContent = tr('{0} nodi · {1} aste', model.nodes.length, model.members.length);
+  }
+  function analysis() {
+    $('#status').innerHTML = result ?
+        `<span class="tag">${
+            result.free.length ? tr('Iperstatica · grado {0}', result.free.length) : tr('Isostatica')}</span>` :
+        `<span class="tag pending">${problem ? tr('Verifica modello') : tr('Da calcolare')}</span>`;
+    if (result)
+      Report.render($('#analysis'), model, result, ui, newUI => {
+        Object.assign(ui, newUI);
+        analysis();
+      });
+    else
+      $('#analysis').innerHTML = '<div class="note ' + (problem ? 'error-box' : '') + '">' +
+          esc(problem ? tr(problem) : tr('Premi Calcola per ottenere i diagrammi e lo svolgimento del modello corrente.')) +
+          '</div>';
+  }
+  function render() {
+    // Irrational member lengths, such as √5 b, tell which roots may appear in the results.
+    NumericDisplay.learn(model);
+    $('#model-name').textContent = tr(model.title);
+    board();
+    inspector();
+    analysis();
+  }
+  function world(e) {
+    const a = BoardNavigation.point($('#canvas'), e);
+    const snap = v => Number((Math.round(v / step) * step).toFixed(8));
+    return [snap((a.x - view.ox) / view.scale), snap((view.oy - a.y) / view.scale)];
+  }
+  function nextName() {
+    for (let i = 0;; i++) {
+      const id = String.fromCharCode(65 + i % 26) + (i >= 26 ? Math.floor(i / 26) : '');
+      if (!model.nodes.some(n => n.id === id))
+        return id;
+    }
+  }
+  const navigation = BoardNavigation.attach($('#canvas'), () => view, () => tool === 'pan', paintCanvas);
+  $('#canvas').onpointermove = e => {
+    pointer = world(e);
+    const [x, y] = pointer;
+    $('#pointer-pos').textContent = 'x ' + fmt(x) + ' · y ' + fmt(y) + ' b';
+  };
+  $('#canvas').onclick = e => {
+    if (tool === 'pan') return;
+    const n = e.target.closest('[data-node]')?.dataset.node,
+          k = e.target.closest('[data-edge]')?.dataset.edge;
+    if (tool === 'select') {
+      selection = n !== undefined ? 'n' + n : k !== undefined ? 'e' + k : '';
+      // The member picked on the board is also the one whose equations are shown in the results.
+      if (n === undefined && k !== undefined) ui.member = +k;
+      render();
+      return;
+    }
+    if (tool === 'node') {
+      const [x, y] = world(e), i = model.nodes.findIndex(v => v.x === x && v.y === y);
+      if (i >= 0 || n !== undefined) {
+        selection = 'n' + (n ?? i);
+        render();
+        return;
+      }
+      change(() => {
+        model.nodes.push(Models.node(nextName(), x, y));
+        selection = 'n' + (model.nodes.length - 1);
+      });
+      return;
+    }
+    if (n === undefined)
+      return;
+    const id = model.nodes[+n].id;
+    if (!first) {
+      first = id;
+      selection = 'n' + n;
+      render();
+      return;
+    }
+    if (id === first) {
+      first = '';
+      render();
+      return;
+    }
+    if (model.members.some(m => [m.a, m.b].includes(id) && [m.a, m.b].includes(first))) {
+      $('#hint').textContent = tr('Questi nodi sono già collegati. Scegli un altro estremo.');
+      return;
+    }
+    change(() => {
+      model.members.push(Models.beam(first, id));
+      first = '';
+      selection = 'e' + (model.members.length - 1);
+    });
+  };
+  $('#show-decimals').checked = ui.decimals;
+  $('#show-decimals').onchange = e => {
+    ui.decimals = e.target.checked;
+    const open = Array.from(document.querySelectorAll('details'), d => d.open);
+    render();
+    document.querySelectorAll('details').forEach((d, i) => { d.open = open[i]; });
+    if (pointer) $('#pointer-pos').textContent = 'x ' + fmt(pointer[0]) + ' · y ' + fmt(pointer[1]) + ' b';
+  };
+  $('#zoom-in').onclick = () => navigation.zoom(1.25);
+  $('#zoom-out').onclick = () => navigation.zoom(1 / 1.25);
+  $('#fit').onclick = () => {
+    fitNeeded = true;
+    render();
+  };
+  $('#solve').onclick = () => {
+    calculate();
+    $('#status').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  };
+  // Texts of the page that are not rebuilt at every render: static labels and the model menu.
+  function staticTexts() {
+    document.documentElement.lang = I18n.lang;
+    document.title = tr('TrussSolver · Banco di calcolo');
+    document.querySelectorAll('[data-t]').forEach(el => {
+      el.textContent = tr(el.dataset.t);
+    });
+    for (const attribute of ['title', 'aria-label'])
+      document.querySelectorAll('[data-t-' + attribute + ']').forEach(el => {
+        el.setAttribute(attribute, tr(el.getAttribute('data-t-' + attribute)));
+      });
+    $('#example').innerHTML = '<option value="">' + tr('Modelli') + '</option>' +
+        options(Models.examples.map((m, i) => [i, tr(m.title)]), '') +
+        '<option value="new">' + tr('＋ Nuovo disegno') + '</option>';
+    $('#language').value = I18n.lang;
+  }
+  $('#language').onchange = e => {
+    I18n.use(e.target.value);
+    NumericDisplay.setLocale(I18n.locale);
+    staticTexts();
+    const open = Array.from(document.querySelectorAll('details'), d => d.open);
+    render();
+    document.querySelectorAll('details').forEach((d, i) => { d.open = open[i]; });
+  };
+  NumericDisplay.setLocale(I18n.locale);
+  staticTexts();
+  $('#example').onchange = e => {
+    const v = e.target.value;
+    if (v === '')
+      return;
+    load(
+        v === 'new' ? {title: tr('Nuova struttura'), ref: {b: 1000, F: 1000}, nodes: [], members: [], release: '', axial: false} :
+                      Models.examples[+v]);
+    if (v === 'new') {
+      resetResult();
+      tool = 'node';
+      render();
+    }
+    e.target.value = '';
+  };
+  $('#save').onclick = () => {
+    const url = URL.createObjectURL(
+        new Blob([JSON.stringify({version: 2, model: {...model, grid: step}}, null, 2)], {type: 'application/json'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (model.title.replace(/[^\p{L}\p{N}_-]/gu, '_') || 'struttura') + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  $('#open').onclick = () => $('#file').click();
+  $('#file').onchange = async e => {
+    const f = e.target.files[0];
+    if (!f)
+      return;
+    try {
+      if (f.size > 1000000)
+        throw Error();
+      const doc = JSON.parse(await f.text()), m = doc.model;
+      if (![1, 2].includes(doc.version) || !m || typeof m.title !== 'string' || typeof m.axial !== 'boolean' ||
+          typeof m.release !== 'string' || !Array.isArray(m.nodes) || !Array.isArray(m.members) ||
+          m.nodes.length > 120 || m.members.length > 200)
+        throw Error();
+      const ids = new Set();
+      for (const n of m.nodes) {
+        if (!n || typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,14}$/.test(n.id) || ids.has(n.id) ||
+            !Object.hasOwn(supports, n.support) || ![n.x, n.y, n.fx, n.fy, n.m].every(Number.isFinite) ||
+            ![n.kx, n.ky, n.kr].every(k => k === undefined || (Number.isFinite(k) && k >= 0)) ||
+            ![n.ux, n.uy, n.ur].every(u => u === undefined || Number.isFinite(u)))
+          throw Error();
+        ids.add(n.id);
+      }
+      for (const a of m.members)
+        if (!a || !ids.has(a.a) || !ids.has(a.b) || a.a === a.b || !['beam', 'bar'].includes(a.type) ||
+            typeof a.hi !== 'boolean' || typeof a.hj !== 'boolean' ||
+            ![a.ei, a.ea, a.qx, a.qy, a.eps, a.kappa].every(Number.isFinite))
+          throw Error();
+      for (const a of m.members) {
+        if (a.fiberSide === undefined) a.fiberSide = 'right';
+        if (!['left','right'].includes(a.fiberSide)) throw Error();
+        if (!endLoadKeys.every(k => a[k] === undefined || Number.isFinite(a[k]))) throw Error();
+        for (const end of ['I', 'J']) {
+          const mode = a['slide' + end];
+          if (![undefined, '', 'axis', 'normal', 'incl'].includes(mode)) throw Error();
+          if (mode === 'incl' && ![a['slide' + end + 'dx'], a['slide' + end + 'dy']].every(Number.isFinite)) throw Error();
+        }
+      }
+      // Version 1 files were written in kN and m: read them with F = 1 kN, b = 1 m and EJ = 1 kN·m².
+      if (doc.version === 1) {
+        delete m.exercise;
+        m.ref = {b: 1000, F: 1000};
+      }
+      if (m.ref !== undefined && !(m.ref && [m.ref.b, m.ref.F].every(v => Number.isFinite(v) && v > 0))) throw Error();
+      if (m.grid !== undefined && !(Number.isFinite(m.grid) && m.grid > 0)) throw Error();
+      if (m.section !== undefined && !(m.section && [m.section.from, m.section.to, m.section.at].every(v => typeof v === 'string') &&
+          Number.isFinite(m.section.cut) && CrossSection.valid(m.section.profile))) throw Error();
+      load(m);
+    } catch {
+      $('#hint').textContent =
+          tr('Impossibile aprire il file. Seleziona un modello JSON salvato da TrussSolver.');
+    }
+    e.target.value = '';
+  };
+  window.addEventListener('resize', () => {
+    board();
+    analysis();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      first = '';
+      tool = 'select';
+      render();
+    }
+  });
+  calculate();
+})();
+
+</script>
 </body></html>

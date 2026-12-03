@@ -137,7 +137,27 @@ const Models = (() => {
       beam('G', 'H', {kappa: 4}), beam('H', 'F'), beam('F', 'I')
     ]
   };
-  return {node, beam, renameNode, examples: [firstExam, inclinedRoller, springSupport, internalSliders, settlement]};
+  // Frame from the photograph. Dimensions and loads are normalized by b and F.
+  const photographedFrame = {
+    title: 'Telaio con diagonale AB e molla in I',
+    ref: {b: 550, F: 2510},
+    note: 'Il modello assume rigidezza flessionale EJ uniforme e curvatura impressa θ su HF pari a −Fb/EJ. Il coefficiente della curvatura è da confermare sulla traccia.',
+    grid: 1 / 2,
+    axial: false,
+    release: 'I/G/mi',
+    nodes: [
+      node('H', 0, 0, 'pin'), node('F', 1, 0), node('I', 3, 0, 'rollerY'), node('G', 4, 0),
+      node('A', 1, 1, 'free', {fx: -1}), node('C', 2, 1, 'free', {fy: -1}),
+      node('D', 3, 1, 'free', {m: -1}), node('E', 4, 1, 'pin'), node('B', 3, 2)
+    ],
+    members: [
+      beam('A', 'B', {hj: true, slideJ: 'incl', slideJdx: 0, slideJdy: 1}),
+      beam('A', 'C', {hi: true}), beam('C', 'D', {slideJ: 'normal'}), beam('D', 'E', {hj: true}),
+      beam('A', 'F', {hj: true}), beam('B', 'D'), beam('G', 'E', {hj: true, qx: -1}),
+      beam('H', 'F', {hi: true, kappa: -1}), beam('F', 'I'), beam('I', 'G', {springI: 4, slideJ: 'axis'})
+    ]
+  };
+  return {node, beam, renameNode, examples: [firstExam, inclinedRoller, springSupport, internalSliders, settlement, photographedFrame]};
 })();
 if (typeof module !== 'undefined')
   module.exports = Models;

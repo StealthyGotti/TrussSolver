@@ -109,9 +109,9 @@ const NumericDisplay = (() => {
       if (!cache.has(value)) cache.set(value, withRoots(value));
       if (cache.get(value)) return cache.get(value);
     }
-    // Anything else is not a simple fraction: a short ratio when one is close, otherwise the decimal.
+    // Prefer a short ratio. For other values express the rounded display precision as a fraction.
     const close = ratio(value, 1e-9, 100000);
-    return close ? sign + quotient(...close) : decimal(value);
+    return close ? sign + quotient(...close) : decimalFraction(Number(value.toPrecision(9)));
   }
 
   const literal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;

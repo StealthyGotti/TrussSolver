@@ -152,7 +152,8 @@
     const s = model.section, ref = model.ref || {b: 1000, F: 1000};
     const beams = model.members.filter(e => e.type === 'beam');
     const directions = [['', tr('Nessuna verifica')], ...beams.flatMap(e => [[e.a + '/' + e.b, e.a + ' → ' + e.b], [e.b + '/' + e.a, e.b + ' → ' + e.a]])];
-    const plain = NumericDisplay.plain, text = s ? s.profile.map(p => p.map(plain).join('  ')).join('\n') : '';
+    const plain = ui.decimals ? NumericDisplay.plain : NumericDisplay.inputFraction;
+    const text = s ? s.profile.map(p => p.map(plain).join('  ')).join('\n') : '';
     return `<details class="model-opts"${s ? ' open' : ''}><summary>${tr('Sezione e tensioni')}</summary><div class="props">
       <label>b [mm]<input id="ref-b" value="${esc(plain(ref.b))}"></label><label>F [N]<input id="ref-F" value="${esc(plain(ref.F))}"></label>
       <label class="span2">${tr('Trave, con il lembo inferiore a destra andando da')}<select id="section-member">${
@@ -262,6 +263,7 @@
           field('eps', 'ε [Fb²/EJ]', o.eps) + (o.type === 'beam' ? field('kappa', 'θ [Fb/EJ]', o.kappa) : '') +
           '</div></details>';
     } else {
+      if (typeof model.note === 'string') html += '<p class="help">' + esc(tr(model.note)) + '</p>';
       const restraint = model.nodes.filter(n => n.support !== 'free').length;
       html +=
           `<div class="setting"><span>${tr('Schema')}</span><strong>${tr('Telaio piano')}</strong></div><div class="setting"><span>${tr('Vincoli esterni')}</span><strong>${

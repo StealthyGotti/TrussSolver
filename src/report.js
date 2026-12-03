@@ -82,10 +82,11 @@ const Report = (() => {
     return stage === 'final' ? r.final : stage === 'primary' ? r.primary : r.service[Number(stage)];
   }
 
-  // Engineering values of the section check, written with decimals as on the exam sheets.
-  const digits = (value, places) => new Intl.NumberFormat(NumericDisplay.locale, {maximumFractionDigits: places, useGrouping: false})
+  // In decimal mode the section uses the precision of the exam sheets.
+  const roundedDecimal = (value, places) => new Intl.NumberFormat(NumericDisplay.locale, {maximumFractionDigits: places, useGrouping: false})
       .format(Math.abs(value) < 5 * 10 ** (-places - 1) ? 0 : value);
-  function sectionSheet(model, h, fmt) {
+  function sectionSheet(model, h, fmt, decimals) {
+    const digits = decimals ? roundedDecimal : fmt;
     const s = model.section, {F, b} = model.ref, c = h.coefficients;
     const row = (symbol, value, unit, note = '') =>
         `<tr><td>${name(symbol)}</td><td>${note}</td><td>${value}</td><td>${unit}</td></tr>`;
@@ -104,7 +105,7 @@ const Report = (() => {
         row('σ_m', digits(h.maxStress, 1), 'N/mm²', stress) +
         row('x_c', digits(h.xCut, 2), 'mm') + row('y_c', digits(h.cut, 2), 'mm') + row('v_c', digits(h.vCut, 2), 'mm') +
         row('σ_c', digits(h.stress, 1), 'N/mm²', stress) +
-        row('τ_c', Number(h.shear.toPrecision(4)).toLocaleString(NumericDisplay.locale), 'N/mm²',
+        row('τ_c', decimals ? NumericDisplay.decimal(Number(h.shear.toPrecision(4))) : fmt(h.shear), 'N/mm²',
             '|T<sub>y</sub>| S* / (J<sub>u</sub> · ' + digits(h.web, 2) + ')') +
         row('σ_o', digits(h.vonMises, 1), 'N/mm²', '√(σ² + 3τ²)') + row('S*', digits(h.firstMoment, 0), 'mm³')
       }</tbody></table></div></div>
@@ -335,7 +336,7 @@ const Report = (() => {
           table([tr('Asta'), tr('Estremo'), 'H → [F]', 'V ↑ [F]', 'W ↺ [Fb]'], ends)}
         <p class="subtext">${name(tr('H_AB, V_AB e W_AB agiscono sull’asta AB nell’estremo A, positive verso destra, verso l’alto e in senso antiorario.'))}</p></details>`;
     } else if (ui.tab === 'section') {
-      body = sectionSheet(model, section, fmt);
+      body = sectionSheet(model, section, fmt, ui.decimals);
     } else if (ui.tab === 'equilibrium') {
       body = `<h3>${tr('Equilibrio ai nodi')}</h3><p>${name(tr('Per ogni nodo si impongono ΣFₓ = 0, ΣFᵧ = 0 e, se trasmette coppie, ΣM = 0. Le incognite d’asta sono lo sforzo normale N_AB = N(0) e le coppie di estremità W_AB = −M(0) e W_BA = M(L), positive se antiorarie sull’asta. Agli estremi incernierati il momento vale zero. Ogni pattino o carrello interno aggiunge l’equazione che annulla la forza trasmessa lungo lo scorrimento.'))}</p>
       <div class="formula">N(s) = N(0) − p s<br>T(0) = [M(L) − M(0)] / L − q L / 2<br>T(s) = T(0) + q s<br>M(s) = M(0) + T(0) s + q s² / 2</div>
@@ -395,7 +396,7 @@ const Report = (() => {
       overlay.onchange = () => onChange({showLoads: overlay.checked});
     const sectionPlot = host.querySelector('#section-plot');
     if (sectionPlot && section)
-      Draft.section(sectionPlot, model.section, section, sectionPlot.clientWidth || 360, sectionPlot.clientHeight || 330);
+      Draft.section(sectionPlot, model.section, section, sectionPlot.clientWidth || 360, sectionPlot.clientHeight || 330, fmt);
     for (const [id, options] of plots) {
       const svg = host.querySelector('#' + id), w = Math.max(220, svg.clientWidth), h = svg.clientHeight || 300;
       if (options.exploded)

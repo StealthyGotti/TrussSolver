@@ -28,6 +28,9 @@ const I18n = (() => {
     'TrussSolver è gratuito per tutti.': 'TrussSolver is free for everyone.',
     'Se ti è stato utile, offrimi un caffè ☕': 'If it helped you, buy me a coffee ☕',
     // Models
+    'Telaio con diagonale AB e molla in I': 'Frame with diagonal AB and rotational spring at I',
+    'Il modello assume rigidezza flessionale EJ uniforme e curvatura impressa θ su HF pari a −Fb/EJ. Il coefficiente della curvatura è da confermare sulla traccia.':
+      'The model assumes uniform flexural rigidity EJ and imposed curvature θ of −Fb/EJ on HF. The curvature coefficient still needs to be checked against the exercise sheet.',
     'Tema 1 · Telaio con biella AB': 'Exam 1 · Frame with bar AB',
     'Tema 2 · Carrello inclinato e molla rotazionale': 'Exam 2 · Inclined roller and rotational spring',
     'Tema 8 · Doppio pendolo e molla traslazionale': 'Exam 8 · Double pendulum and translational spring',

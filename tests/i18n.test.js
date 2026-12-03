@@ -86,8 +86,8 @@ test('Risultati in inglese: tutte le schede dei cinque temi senza testi mancanti
   assert.match(plv, /redundant X=W AE\s+-13\/16Fb/);
   assert.doesNotMatch(plv, /iperstatica|asta|Servizio/);
   // English decimals use a point, Italian ones a comma.
-  assert.match(tab(api, api.Models.examples[0], 'section'), /38\.98/);
+  assert.match(tab(api, api.Models.examples[0], 'section', {decimals: true}), /38\.98/);
   assert.match(tab(api, api.Models.examples[0], 'diagrams', {decimals: true}), /-0\.8125/);
   const italian = load();
-  assert.match(tab(italian, italian.Models.examples[0], 'section'), /38,98/);
+  assert.match(tab(italian, italian.Models.examples[0], 'section', {decimals: true}), /38,98/);
 });

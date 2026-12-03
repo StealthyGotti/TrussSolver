@@ -20,8 +20,10 @@ Hai domande, consigli o ti interessano ripetizioni su materie di Aerospaziale? [
 
 ## Come iniziare
 
-1. **Scarica.** In questa pagina premi **Code → Download ZIP** ed estrai la cartella.
-2. **Apri.** Fai doppio clic su `index.html`. Si apre nel browser e funziona anche senza internet.
+Per passarlo a uno studente basta [TrussSolver.html](TrussSolver.html). Su GitHub premi **Download raw file** nella pagina del file, poi apri il file scaricato con Chrome. Contiene editor, grafica, solutore ed esempi e funziona offline.
+
+1. **Scarica.** In questa pagina premi **Code → Download ZIP** ed estrai la cartella. Su Windows fai clic destro sullo ZIP e scegli **Estrai tutto**.
+2. **Apri.** Fai doppio clic su `index.html`. Questo file contiene stili e script e funziona offline anche copiato da solo.
 3. **Prova.** All’avvio trovi il tema 1 già risolto. Dal menu **Modelli** puoi aprire gli altri temi pronti.
 
 In alto a destra scegli la lingua, **Italiano** o **English**.
@@ -106,6 +108,8 @@ Cinque temi sono già inseriti e confrontati con le soluzioni pubblicate. Ognuno
 | [Tema 11](tutorial/11-pattini-interni/README.md) | Pattini interni, carichi su un lato del nodo | W_AD = 39/31 Fb |
 | [Tema 13](tutorial/13-cedimento-imposto/README.md) | Cedimento imposto, asta lunga √5 b | V_G = −59/8 F |
 
+Modello aggiuntivo dalla foto: [telaio con diagonale AB e molla in I](tutorial/telaio-diagonale-ab/README.md). La guida riporta il calcolo con la molla da $4EJ/b$ e la curvatura assunta su HF.
+
 L’[indice dei tutorial](tutorial/README.md) spiega come leggere schemi e segni.
 
 ## Che cosa calcola e che cosa no
@@ -130,7 +134,10 @@ Il progetto è in JavaScript puro, senza pacchetti da installare.
 
 Con Node.js 18 o successivo i test si avviano dalla cartella del progetto:
 
+Per lo sviluppo apri `editor.html` per caricare direttamente i sorgenti CSS e JavaScript. Dopo averli modificati rigenera entrambi i file HTML autonomi.
+
 ```sh
+node scripts/build-standalone.cjs
 node --test
 ```
 

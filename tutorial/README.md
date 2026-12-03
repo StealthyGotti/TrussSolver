@@ -12,6 +12,8 @@ Ogni tema si apre dal menu **Modelli** dell’editor oppure con **Apri**, scegli
 | [11 · Pattini interni](11-pattini-interni/README.md) | Pattini fra aste, carichi su un lato del nodo | W_AD = 39/31 Fb |
 | [13 · Cedimento imposto](13-cedimento-imposto/README.md) | Cedimento di un vincolo, incognita forza, lunghezza √5 b | V_G = −59/8 F |
 
+Modello aggiuntivo dalla foto: [telaio con diagonale AB e molla in I](telaio-diagonale-ab/README.md). La guida riporta il calcolo con la molla da $4EJ/b$ e la curvatura assunta su HF.
+
 ## Come leggere schemi e risultati
 
 - $F$ è la forza di riferimento, $b$ la lunghezza di riferimento ed $EJ$ la rigidezza flessionale. $W=Fb$ è la coppia di riferimento e $q=F/b$ il carico distribuito di riferimento.

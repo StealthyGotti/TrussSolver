@@ -18,8 +18,10 @@ Questions about the tool, or interested in private tutoring on these topics? [Co
 
 ## Getting started
 
-1. **Download.** On this page press **Code → Download ZIP** and extract the folder.
-2. **Open.** Double-click `index.html`. It opens in your browser and also works offline.
+For a single file you can share, download [TrussSolver.html](TrussSolver.html) using **Download raw file** on GitHub, then open the downloaded file in Chrome. It includes the editor, styles, solver and examples and works offline.
+
+1. **Download.** On this page press **Code → Download ZIP** and extract the folder. On Windows, right-click the ZIP and choose **Extract All**.
+2. **Open.** Double-click `index.html`. This file contains the styles and scripts and works offline even if copied on its own.
 3. **Try it.** Exam 1 is already solved when the page opens. The **Models** menu holds the other ready-made exams.
 
 Choose the language, **Italiano** or **English**, at the top right. The page starts in Italian.
@@ -104,6 +106,8 @@ Five exams are already entered and checked against the published solutions. Each
 | [Exam 11](tutorial/11-pattini-interni/README.en.md) | Internal sliders, loads on one side of the node | W_AD = 39/31 Fb |
 | [Exam 13](tutorial/13-cedimento-imposto/README.en.md) | Imposed settlement, member √5 b long | V_G = −59/8 F |
 
+Additional model from a photograph: [frame with diagonal AB and spring at I](tutorial/telaio-diagonale-ab/README.en.md). The guide uses a spring stiffness of $4EJ/b$ and gives the assumed curvature on HF.
+
 The [tutorial index](tutorial/README.en.md) explains how to read schemes and signs.
 
 ## What it computes and what it does not
@@ -128,7 +132,10 @@ The project is plain JavaScript, with no packages to install.
 
 With Node.js 18 or later the tests run from the project folder:
 
+For development, open `editor.html` to load the CSS and JavaScript sources directly. Rebuild both portable HTML files after editing the sources.
+
 ```sh
+node scripts/build-standalone.cjs
 node --test
 ```
 

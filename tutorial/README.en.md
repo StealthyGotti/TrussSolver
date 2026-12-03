@@ -12,6 +12,8 @@ Each exam opens from the **Models** menu of the editor, or with **Open** by choo
 | [11 · Internal sliders](11-pattini-interni/README.en.md) | Sliders between members, loads on one side of the node | W_AD = 39/31 Fb |
 | [13 · Imposed settlement](13-cedimento-imposto/README.en.md) | Settlement of a support, force unknown, length √5 b | V_G = −59/8 F |
 
+Additional model from a photograph: [frame with diagonal AB and spring at I](telaio-diagonale-ab/README.en.md). The guide uses a spring stiffness of $4EJ/b$ and gives the assumed curvature on HF.
+
 ## How to read schemes and results
 
 - $F$ is the reference force, $b$ the reference length and $EJ$ the bending stiffness. $W=Fb$ is the reference couple and $q=F/b$ the reference distributed load.

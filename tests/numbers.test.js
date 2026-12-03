@@ -22,8 +22,8 @@ test('Frazioni ricostruite dal calcolo e campi di inserimento', () => {
   assert.equal(numbers.parse('1,5'), 1.5);
   assert.ok(Number.isNaN(numbers.parse('b/2')));
   assert.equal(numbers.decimal(-13 / 16), '-0,8125');
-  // Not a simple fraction: shown as a decimal instead of a long ratio.
-  assert.equal(numbers.fraction(Math.PI / 1000), '0,00314159265');
+  // Values without a simple ratio still follow the selected display mode.
+  assert.equal(numbers.fraction(Math.PI / 1000), '62831853/20000000000');
 });
 
 test('Lunghezze irrazionali: i risultati si scrivono con le radici', () => {

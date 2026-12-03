@@ -252,7 +252,7 @@ const Draft = (() => {
         return;
       const c = (u - x) / L, s = (v - y) / L, chosen = selected === 'e' + k;
       const releases = rel.filter(d => d.k === k && d.kind !== 'r');
-      
+
       // In SVG y points down. (-s,c) is the right normal seen from node i towards j.
       const side=e.fiberSide==='left' ? -1 : 1, nx=-s*side, ny=c*side;
       const inset=Math.min(4,L*.12), offset=editable ? 4.5 : 3.2;
@@ -420,14 +420,13 @@ const Draft = (() => {
   }
   // Cross-section sheet: outline with its quotas, centroidal axes, central ellipse of inertia,
   // the point of the extreme normal stress and the point * of the shear check.
-  function section(svg, data, h, w, height) {
+  function section(svg, data, h, w, height, number = NumericDisplay.fraction) {
     const outline = CrossSection.outline(data.profile), dark = '#191c19', thin = '#6d736f';
     const left = 46, right = 30, top = 22, bottom = 44;
     const scale = Math.min((w - left - right) / h.width, (height - top - bottom) / (h.top - h.bottom));
     const x0 = left + (w - left - right - h.width * scale) / 2, y0 = height - bottom;
     const px = x => x0 + x * scale, py = y => y0 - (y - h.bottom) * scale;
     const text = (x, y, value, anchor = 'middle', size = 10) => label(x, y, value, dark, size, anchor);
-    const number = value => NumericDisplay.decimal(Number(value.toFixed(2)));
     const unique = values => [...new Set(values.map(v => Number(v.toFixed(6))))].sort((p, q) => p - q);
     let out = '<rect width="100%" height="100%" fill="white"/>';
     // Quotas along y on the left and along x below, as on the sheets.
