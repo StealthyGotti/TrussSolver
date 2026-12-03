@@ -393,9 +393,13 @@
       view.fitScale = view.scale;
       fitNeeded = false;
     } else if (view.width !== width || view.height !== height) {
-      // Keep the world point at the centre when the window changes size.
-      view.ox += (width - view.width) / 2;
-      view.oy += (height - view.height) / 2;
+      // Preserve pan and zoom relative to the fitted frame when rotating the screen.
+      const fit = Draft.viewport(model.nodes, width, height, true);
+      const ratio = fit.scale / view.fitScale;
+      view.ox = width / 2 + 12 + (view.ox - view.width / 2 - 12) * ratio;
+      view.oy = height / 2 - 10 + (view.oy - view.height / 2 + 10) * ratio;
+      view.scale *= ratio;
+      view.fitScale = fit.scale;
       view.width = width;
       view.height = height;
     }
@@ -529,9 +533,10 @@
     fitNeeded = true;
     render();
   };
-  $('#solve').onclick = () => {
+  $('#solve-mobile').onclick = $('#solve').onclick = () => {
     calculate();
-    $('#status').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    if ($('#solve-mobile').offsetWidth) $('.analysis').scrollIntoView({block: 'start'});
+    else $('#status').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   };
   // Texts of the page that are not rebuilt at every render: static labels and the model menu.
   function staticTexts() {
@@ -635,7 +640,11 @@
     }
     e.target.value = '';
   };
+  let layoutWidth = window.innerWidth;
   window.addEventListener('resize', () => {
+    // Mobile browser bars and keyboards change height without changing the layout.
+    if (layoutWidth === window.innerWidth) return;
+    layoutWidth = window.innerWidth;
     board();
     analysis();
   });
@@ -646,5 +655,7 @@
       render();
     }
   });
+  document.getElementById('workspace').hidden = false;
   calculate();
+  document.getElementById('startup-help').remove();
 })();

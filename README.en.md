@@ -18,6 +18,14 @@ Questions about the tool, or interested in private tutoring on these topics? [Co
 
 ## Getting started
 
+### Phones and tablets
+
+Once published on GitHub Pages, open [TrussSolver](https://stealthygotti.github.io/TrussSolver/) in Safari or Chrome. The Files preview on iPhone and iPad can prevent the editor from starting.
+
+Tap a node or member and use **Properties** to edit it. Pan with the hand tool and zoom with two fingers or the zoom buttons. Swipe outside the board to scroll the page.
+
+### Desktop
+
 For a single file you can share, download [TrussSolver.html](TrussSolver.html) using **Download raw file** on GitHub, then open the downloaded file in Chrome. It includes the editor, styles, solver and examples and works offline.
 
 1. **Download.** On this page press **Code → Download ZIP** and extract the folder. On Windows, right-click the ZIP and choose **Extract All**.

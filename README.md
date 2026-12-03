@@ -20,6 +20,14 @@ Hai domande, consigli o ti interessano ripetizioni su materie di Aerospaziale? [
 
 ## Come iniziare
 
+### Telefono e tablet
+
+Dopo la pubblicazione su GitHub Pages, apri [TrussSolver](https://stealthygotti.github.io/TrussSolver/) in Safari o Chrome. L’anteprima di File su iPhone e iPad può impedire l’avvio dell’editor.
+
+Tocca un nodo o un’asta e usa **Proprietà** per modificarli. Sposta la tavola con la manina e usa due dita o i pulsanti dello zoom per ingrandire. Scorri fuori dalla tavola per muoverti nella pagina.
+
+### Computer
+
 Per passarlo a uno studente basta [TrussSolver.html](TrussSolver.html). Su GitHub premi **Download raw file** nella pagina del file, poi apri il file scaricato con Chrome. Contiene editor, grafica, solutore ed esempi e funziona offline.
 
 1. **Scarica.** In questa pagina premi **Code → Download ZIP** ed estrai la cartella. Su Windows fai clic destro sullo ZIP e scegli **Estrai tutto**.

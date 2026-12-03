@@ -224,7 +224,7 @@ h3{
 .drawing svg{
   display:block;
   width:100%;
-  height:clamp(300px,32vw,460px);
+  height:clamp(430px,38vw,560px);
   touch-action:manipulation
 }
 .drawing-foot{
@@ -518,85 +518,7 @@ button:disabled{
     padding-inline:16px
   }
 }
-@media(max-width:660px){
-  header{
-    height:55px;
-    gap:7px;
-    padding:0 12px
-  }
-  .brand{
-    font-size:22px
-  }
-  .head-sub,.divider{
-    display:none
-  }
-  .head-actions button{
-    font-size:12px;
-    padding:6px 8px
-  }
-  .project{
-    align-items:flex-start;
-    flex-direction:column;
-    gap:12px;
-    margin-bottom:14px
-  }
-  .project-actions{
-    width:100%;
-    justify-content:space-between
-  }
-  .workbench,.result-grid{
-    grid-template-columns:1fr
-  }
-  .drawing svg{
-    height:280px
-  }
-  .inspector #inspector{
-    max-height:370px
-  }
-  .panel-head{
-    padding:10px 12px
-  }
-  .analysis{
-    margin-top:12px
-  }
-  .report-body{
-    padding:12px
-  }
-  .plot svg{
-    height:245px
-  }
-  main{
-    padding:18px 10px 32px
-  }
-  .result-nav{
-    gap:12px;
-    padding:0 12px
-  }
-  .tool-group button{
-    font-size:11px
-  }
-  .counts{
-    font-size:10px
-  }
-  .inspector .setting{
-    padding:7px 0
-  }
-}
-.plot.complex svg{
-  height:470px
-}
-@media(max-width:660px){
-  .plot.complex svg{
-    height:390px
-  }
-  .result-bar:has(#work-element){
-    align-items:flex-start;
-    flex-direction:column
-  }
-}
-
-.drawing svg { height: clamp(430px, 38vw, 560px); }
-@media (max-width: 660px) { .drawing svg { height: 380px; } }
+.plot.complex svg { height:470px }
 
 .diagram-sheet {
   display: grid;
@@ -608,12 +530,6 @@ button:disabled{
 .diagram-sheet .result-card { float: right; margin: 0 0 10px 16px; }
 .diagram-sheet .diagram-notes::after { content: ""; display: block; clear: both; }
 .seg { flex-wrap: wrap; }
-@media (max-width: 660px) {
-  .diagram-sheet .result-card { float: none; margin: 0 0 10px; }
-}
-
-@media (max-width: 760px) { .diagram-sheet { grid-template-columns: 1fr; } }
-
 .board-tools, .board-tools .tool-group { flex-wrap: wrap; }
 .view-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 #zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--muted); }
@@ -643,7 +559,7 @@ button:disabled{
 table.values td { padding: 5px 9px; }
 table.values td:nth-child(2) { color: var(--muted); font-family: inherit; white-space: normal; }
 table.values td:nth-child(3) { text-align: right; font-weight: 600; }
-@media (max-width: 760px) { .section-sheet { grid-template-columns: 1fr; } }
+
 
 figure.plot { margin: 0; }
 figure.plot figcaption {
@@ -703,16 +619,90 @@ select.language {
 }
 .site-foot a { color: var(--green); font-weight: 600; text-decoration: none; }
 .site-foot a:hover { text-decoration: underline; }
+
+.mobile-link, .mobile-actions { display: none; }
+.project > div, .diagram-notes { min-width: 0; }
+#model-name, .result-card { overflow-wrap: anywhere; }
+.result-bar select { max-width: 100%; }
+
+@media (max-width: 850px), (pointer: coarse) {
+  button, select.language, .board-tools button, .seg button, .project-actions button,
+  .check, .inspector input:not([type=checkbox]), select { min-height: 44px; }
+  .inspector textarea, .inspector input, select { font-size: 16px; }
+  .check { margin: 0; }
+  .check input { width: 18px; height: 18px; flex: none; accent-color: var(--green); }
+  .picker { padding-block: 0; }
+  .view-tools button, #undo { min-width: 44px; }
+  #canvas [data-node] { r: 17px; }
+  #canvas [data-edge] { stroke-width: 24px; }
+  .inspector summary, summary { padding-block: 6px; font-size: 14px; }
+}
+
+@media (max-width: 850px) {
+  header { height: 58px; padding: 0 10px; gap: 6px; }
+  .head-sub, .divider { display: none; }
+  .brand { font-size: 21px; }
+  .head-actions { gap: 4px; }
+  main { padding: 16px 10px 32px; }
+  .project { align-items: stretch; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  h1 { font-size: 24px; letter-spacing: -.8px; }
+  .project-actions { justify-content: flex-end; }
+  .project-actions .check { margin-right: auto; }
+  .picker select { min-width: 0; width: 100%; }
+  .workbench, .diagram-sheet, .result-grid, .result-grid.reactions, .section-sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel-head { padding: 10px 12px; flex-wrap: wrap; }
+  .tool-group { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)) 44px; width: 100%; }
+  .mobile-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--green); font-weight: 600; }
+  .mobile-actions { display: flex; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--light); }
+  .drawing svg { height: clamp(320px, 90vw, 460px); }
+  .inspector #inspector { max-height: none; overflow: visible; padding: 12px; }
+  .analysis { margin-top: 12px; }
+  .result-nav { flex-wrap: wrap; gap: 2px 12px; padding: 0 12px; }
+  .result-nav button { flex: 1 auto; }
+  .report-body { padding: 12px; }
+  .seg { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); width: 100%; }
+  .result-bar > select { width: 100%; }
+  .diagram-sheet .result-card { float: none; margin: 0 0 10px; }
+  .plot.complex svg { height: 390px; }
+  .reactions .plot { overflow-x: auto; }
+  .reactions .plot svg { min-width: 640px; }
+}
+
+@media (max-width: 500px) {
+  .brand svg { width: 27px; margin-right: 5px; }
+  .head-actions button { width: 44px; }
+  .head-actions button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  select.language { padding-inline: 3px; }
+  .project-actions { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 8px; }
+  .project-actions .check { grid-column: 1 / -1; }
+  .picker select { max-width: none; }
+  .tool-group button { flex-direction: column; gap: 3px; font-size: 11px; padding-inline: 0; }
+}
+@media (max-width: 360px) {
+  .brand svg { display: none; }
+  .brand { font-size: 18px; }
+}
 </style>
 </head>
 <body>
+<section id="startup-help" class="panel" style="max-width:32rem;margin:5vh auto;padding:24px;line-height:1.5;overflow-wrap:anywhere">
+  <h1>TrussSolver</h1>
+  <p>Se vedi questa schermata, l’editor non si è avviato. Esci dall’anteprima di File e apri il link in Safari o Chrome con JavaScript attivo.</p>
+  <p lang="en">If the editor doesn’t start, leave the file preview and open the link in Safari or Chrome with JavaScript enabled.</p>
+  <a href="https://stealthygotti.github.io/TrussSolver/">https://stealthygotti.github.io/TrussSolver/</a>
+  <p>Il link funziona dopo la pubblicazione su GitHub Pages. <span lang="en">The link works once the site is published.</span></p>
+</section>
+<div id="workspace" hidden>
 <header><div class="brand"><svg viewBox="0 0 42 36" width="38" height="34" aria-hidden="true"><path d="M4 29 18 5l19 24H4l20-10" fill="none" stroke="#00806f" stroke-width="3"/><g fill="#00806f"><circle cx="4" cy="29" r="3.3"/><circle cx="18" cy="5" r="3.3"/><circle cx="37" cy="29" r="3.3"/></g></svg>Truss<span>Solver</span></div><i class="divider"></i><span class="head-sub" data-t="Analisi strutturale 2D">Analisi strutturale 2D</span><div class="head-actions"><select id="language" class="language" aria-label="Lingua · Language"><option value="it">Italiano</option><option value="en">English</option></select><button id="open"><i data-icon="folder"></i> <span data-t="Apri">Apri</span></button><button id="save"><i data-icon="save"></i> <span data-t="Salva">Salva</span></button></div><input hidden type="file" id="file" accept=".json,application/json"></header>
 <main>
 <section class="project"><div><div class="overline"><b></b> <span data-t="MODELLO ATTIVO">MODELLO ATTIVO</span></div><h1 id="model-name"></h1></div><div class="project-actions"><label class="check"><input id="show-decimals" type="checkbox" autocomplete="off"> <span data-t="Mostra decimali">Mostra decimali</span></label><label class="picker"><i data-icon="layers"></i><select id="example" aria-label="Scegli un tema o crea un disegno" data-t-aria-label="Scegli un tema o crea un disegno"></select></label><button class="primary" id="solve"><i data-icon="play"></i> <span data-t="Calcola">Calcola</span></button></div></section>
 <div class="workbench">
-<section class="panel board"><div class="panel-head"><h2><i data-icon="draft"></i> <span data-t="Tavola di disegno">Tavola di disegno</span></h2><span id="counts" class="mono counts"></span></div>
+<section id="board" class="panel board"><div class="panel-head"><h2><i data-icon="draft"></i> <span data-t="Tavola di disegno">Tavola di disegno</span></h2><span id="counts" class="mono counts"></span></div>
 <div class="board-tools">
   <div id="tools" class="tool-group"></div>
+  <a class="mobile-link" href="#properties" data-t="Proprietà">Proprietà</a>
   <div class="view-tools" role="group" aria-label="Inquadratura della tavola" data-t-aria-label="Inquadratura della tavola">
     <button id="zoom-out" title="Riduci lo zoom" aria-label="Riduci lo zoom" data-t-title="Riduci lo zoom" data-t-aria-label="Riduci lo zoom"><i data-icon="zoomOut"></i></button>
     <span id="zoom-level" aria-label="Livello di zoom" data-t-aria-label="Livello di zoom">100%</span>
@@ -722,11 +712,16 @@ select.language {
 </div>
 <div class="drawing"><svg id="canvas" viewBox="0 0 820 380" aria-label="Editor grafico della struttura piana" data-t-aria-label="Editor grafico della struttura piana"></svg><div class="drawing-foot"><span><b class="grid-dot"></b> <span data-t="Griglia">Griglia</span> <strong id="step-label"></strong></span><span id="pointer-pos"></span></div></div>
 <div class="hint" id="hint" aria-live="polite"></div></section>
-<aside class="panel inspector"><div class="panel-head"><h2><i data-icon="sliders"></i> <span data-t="Proprietà">Proprietà</span></h2></div><div id="inspector"></div></aside>
+<aside id="properties" class="panel inspector"><div class="panel-head"><h2><i data-icon="sliders"></i> <span data-t="Proprietà">Proprietà</span></h2></div><div id="inspector"></div>
+<div class="mobile-actions">
+  <a class="mobile-link" href="#board" data-t="Tavola di disegno">Tavola di disegno</a>
+  <button id="solve-mobile" class="primary"><i data-icon="play"></i><span data-t="Calcola">Calcola</span></button>
+</div></aside>
 </div>
-<section class="panel analysis"><div class="panel-head"><h2><i data-icon="wave"></i> <span data-t="Analisi strutturale">Analisi strutturale</span></h2><span id="status" role="status"></span></div><div id="analysis"><noscript>Attiva JavaScript per disegnare la struttura e calcolare i diagrammi.</noscript></div></section>
+<section class="panel analysis"><div class="panel-head"><h2><i data-icon="wave"></i> <span data-t="Analisi strutturale">Analisi strutturale</span></h2><span id="status" role="status"></span></div><div id="analysis"></div></section>
 </main>
 <footer class="site-foot"><span data-t="TrussSolver è gratuito per tutti.">TrussSolver è gratuito per tutti.</span> <a href="https://www.paypal.com/paypalme/mattiagottiii" target="_blank" rel="noopener" data-t="Se ti è stato utile, offrimi un caffè ☕">Se ti è stato utile, offrimi un caffè ☕</a></footer>
+</div>
 <script>
 // Interface languages. Texts are written in Italian in the code and looked up here when
 // English is chosen; a text without an entry is shown in Italian.
@@ -3234,9 +3229,13 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       view.fitScale = view.scale;
       fitNeeded = false;
     } else if (view.width !== width || view.height !== height) {
-      // Keep the world point at the centre when the window changes size.
-      view.ox += (width - view.width) / 2;
-      view.oy += (height - view.height) / 2;
+      // Preserve pan and zoom relative to the fitted frame when rotating the screen.
+      const fit = Draft.viewport(model.nodes, width, height, true);
+      const ratio = fit.scale / view.fitScale;
+      view.ox = width / 2 + 12 + (view.ox - view.width / 2 - 12) * ratio;
+      view.oy = height / 2 - 10 + (view.oy - view.height / 2 + 10) * ratio;
+      view.scale *= ratio;
+      view.fitScale = fit.scale;
       view.width = width;
       view.height = height;
     }
@@ -3370,9 +3369,10 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
     fitNeeded = true;
     render();
   };
-  $('#solve').onclick = () => {
+  $('#solve-mobile').onclick = $('#solve').onclick = () => {
     calculate();
-    $('#status').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    if ($('#solve-mobile').offsetWidth) $('.analysis').scrollIntoView({block: 'start'});
+    else $('#status').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   };
   // Texts of the page that are not rebuilt at every render: static labels and the model menu.
   function staticTexts() {
@@ -3476,7 +3476,11 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
     }
     e.target.value = '';
   };
+  let layoutWidth = window.innerWidth;
   window.addEventListener('resize', () => {
+    // Mobile browser bars and keyboards change height without changing the layout.
+    if (layoutWidth === window.innerWidth) return;
+    layoutWidth = window.innerWidth;
     board();
     analysis();
   });
@@ -3487,7 +3491,9 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       render();
     }
   });
+  document.getElementById('workspace').hidden = false;
   calculate();
+  document.getElementById('startup-help').remove();
 })();
 
 </script>
