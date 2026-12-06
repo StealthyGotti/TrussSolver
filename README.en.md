@@ -40,7 +40,7 @@ Choose **Models → New drawing** and follow the order of the exam sheet.
 
 1. **Nodes.** With **Node** click the grid at every lettered point. One grid square is half a b. Then select each node and type the letter it has on the sheet in the **Name** field.
 2. **Members.** With **Member** click the first and then the second node, in the order of the member name: for member CA click C first, then A.
-3. **Supports.** Select the node and choose the **Support type**.
+3. **Supports.** Select the node, press **＋ Add support** and choose its type. A node can hold several supports, each with its own springs and settlements.
 4. **Hinges, sliders and internal rollers.** Select the member and in **Connections to the nodes** choose how it is attached at each end.
 5. **Loads.** Forces and couples on the nodes, distributed load and thermal effects on the members.
 6. **Solve.** In **Whole model** choose the unknown named on the sheet, then press **Solve**.
@@ -51,7 +51,9 @@ Choose **Models → New drawing** and follow the order of the exam sheet.
 
 | On the sheet | Where it goes |
 | --- | --- |
-| Roller, pinned support, fixed support, double pendulum | Node → **Support type** |
+| Roller, pinned support, fixed support, double pendulum | Node → **Supports** → **＋ Add support** |
+| Roller on an inclined ground plane | Node → support **Roller on an inclined plane**, with Δx and Δy of the plane |
+| Pinned support with a rotational spring, several supports on one node | Node → add one support each: **Pinned support** and **Rotation lock** with k |
 | Circle centred on a node: hinge between the members | Member → **Connections to the nodes** → Hinge |
 | Slider: two short bars across the member, or a U-shaped sleeve | Member → **Connections to the nodes** → Slider |
 | Roller between two members, also with “Plane 1:1” | Member → **Connections to the nodes** → Roller. For the 1:1 plane type Δx = 1 and Δy = 1 |
@@ -122,7 +124,11 @@ The [tutorial index](tutorial/README.en.md) explains how to read schemes and sig
 
 Elastic plane frames with straight members, solved by the force method and the principle of virtual work. Bending, thermal effects, springs and settlements are included. Axial deformability is optional and is off in the exams.
 
-Varying distributed loads, inclined supports and non-symmetric cross-sections are not covered.
+Varying distributed loads and non-symmetric cross-sections are not covered.
+
+## For AI assistants and scripts
+
+A model can be written directly in JSON and solved without drawing it. In the page, for example with Claude in Chrome, call `TrussSolver.setModel(model)`; from a terminal run `node scripts/solve.cjs model.json`. The format, the sign conventions and every command are in [API.md](API.md). Without JavaScript, use **Whole model → JSON model**.
 
 ## For those who want to look at the code
 
@@ -131,6 +137,7 @@ The project is plain JavaScript, with no packages to install.
 | File | What it does |
 | --- | --- |
 | [src/solver.js](src/solver.js) | Equilibrium, constraints, virtual work and compatibility |
+| [src/api.js](src/api.js) and [scripts/solve.cjs](scripts/solve.cjs) | JSON model checked field by field, results as JSON |
 | [src/examples.js](src/examples.js) | The exams in the Models menu |
 | [src/section.js](src/section.js) | Cross-section and stresses |
 | [src/numbers.js](src/numbers.js) | Fractions, roots and decimals |

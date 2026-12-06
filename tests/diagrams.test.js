@@ -72,7 +72,7 @@ test('Tratteggi e quote del primo tema: sotto le aste orizzontali e a ovest dei 
 
 test('Gli schemi di risultato omettono griglia, simboli di vincolo e marcatori dei nodi', () => {
   const model=loadedBeam();
-  model.nodes[0].support='fixed';
+  model.nodes[0].supports=[{type:'fixed'}];
   model.members[0].hj=true;
   model.members[0].springI=4000;
   const r=Mechanics.solve(model);

@@ -77,6 +77,19 @@ const I18n = (() => {
     'Doppio pendolo · scorre in orizzontale': 'Double pendulum · slides horizontally',
     'Doppio pendolo · scorre in verticale': 'Double pendulum · slides vertically',
     'Incastro': 'Fixed support',
+    'Blocco della rotazione · molla rotazionale a terra': 'Rotation lock · rotational spring to the ground',
+    'Carrello su piano inclinato': 'Roller on an inclined plane',
+    'Nodo libero: nessun vincolo esterno.': 'Free node: no external support.',
+    'Vincolo {0}': 'Support {0}',
+    'Piano · Δx': 'Plane · Δx',
+    'Rimuovi vincolo': 'Remove support',
+    '＋ Aggiungi vincolo': '＋ Add support',
+    'k normale al piano [EJ/b³]': 'k normal to the plane [EJ/b³]',
+    'w normale al piano [Fb³/EJ]': 'w normal to the plane [Fb³/EJ]',
+    'Modello JSON': 'JSON model',
+    'Incolla o modifica il modello e premi Applica. Gli assistenti AI possono usare window.TrussSolver: TrussSolver.help() spiega il formato.':
+        'Paste or edit the model and press Apply. AI assistants can use window.TrussSolver: TrussSolver.help() explains the format.',
+    'Applica JSON': 'Apply JSON',
     'Molle e cedimenti del vincolo': 'Support springs and settlements',
     'Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.':
         'Stiffness of the spring between the node and the ground. The value 0 means a rigid support.',
@@ -187,6 +200,19 @@ const I18n = (() => {
         'Releasing this unknown gives a mechanism. Choose another unknown or the automatic choice.',
     'Corpo libero con carichi non autoequilibrati. Verifica risultante e momento dei carichi o aggiungi i vincoli.':
         'Free body with loads that are not self-balanced. Check the resultant and the moment of the loads, or add supports.',
+    'Nel nodo {0} «supports» deve essere un elenco di vincoli.': 'In node {0}, “supports” must be a list of supports.',
+    'Il nodo {0} usa sia «support» sia «supports». Elenca tutti i vincoli in «supports».':
+        'Node {0} uses both “support” and “supports”. List every support in “supports”.',
+    'Nel nodo {0} molle e cedimenti vanno scritti dentro il vincolo a cui appartengono.':
+        'In node {0}, springs and settlements go inside the support they belong to.',
+    'Il nodo {0} ha troppi vincoli: al massimo 6.': 'Node {0} has too many supports: at most 6.',
+    'Il nodo {0} ha un vincolo di tipo sconosciuto.': 'Node {0} has a support of unknown type.',
+    'Il carrello inclinato del nodo {0} richiede la direzione del piano (dx, dy) non nulla.':
+        'The inclined roller of node {0} needs a non-zero plane direction (dx, dy).',
+    'Nel nodo {0} una molla è assegnata a una componente che il vincolo non blocca.':
+        'In node {0}, a spring is given to a component that the support does not restrain.',
+    'Il nodo {0} ha vincoli rigidi ridondanti che bloccano due volte lo stesso spostamento. Elimina un vincolo o rendilo elastico.':
+        'Node {0} has redundant rigid supports that block the same motion twice. Remove one or make it elastic.',
     'Compatibilità singolare. Attiva la deformabilità assiale e verifica le rigidezze.':
         'Singular compatibility. Turn on axial deformability and check the stiffnesses.',
     'Calcolo fuori scala. Controlla unità e valori inseriti.': 'The computation is out of range. Check units and values.',
@@ -272,6 +298,7 @@ const I18n = (() => {
     'Libera la traslazione orizzontale del nodo {0}.': 'Release the horizontal translation of node {0}.',
     'Libera la traslazione verticale del nodo {0}.': 'Release the vertical translation of node {0}.',
     'Libera la rotazione del nodo {0}.': 'Release the rotation of node {0}.',
+    'Libera la traslazione del nodo {0} normale al piano del carrello.': 'Release the translation of node {0} normal to the plane of the roller.',
     'Rimuovi la biella {0} e sostituiscila con il suo sforzo normale.': 'Remove bar {0} and replace it with its axial force.',
     'Consenti uno scorrimento assiale all’origine dell’asta {0}.': 'Allow an axial sliding at the start of member {0}.',
     'Scollega la molla rotazionale e lascia una cerniera all’estremo {0} dell’asta {1}.':
