@@ -961,6 +961,18 @@ const I18n = (() => {
         'In node {0}, a spring is given to a component that the support does not restrain.',
     'Il nodo {0} ha vincoli rigidi ridondanti che bloccano due volte lo stesso spostamento. Elimina un vincolo o rendilo elastico.':
         'Node {0} has redundant rigid supports that block the same motion twice. Remove one or make it elastic.',
+    'Lo spostamento richiede almeno un carico virtuale unitario.': 'The displacement needs at least one unit virtual load.',
+    'Un carico virtuale usa solo forze, per una traslazione, o solo coppie, per una rotazione.':
+        'A virtual load uses only forces, for a translation, or only couples, for a rotation.',
+    'Controlla i valori del carico virtuale.': 'Check the values of the virtual load.',
+    'Il carico virtuale cita l’asta {0}, che non esiste.': 'The virtual load names member {0}, which does not exist.',
+    'Il carico virtuale su un estremo si assegna a una trave, non alla biella {0}.': 'A virtual load on an end goes on a beam, not on the bar {0}.',
+    'L’estremo del carico virtuale sull’asta {0} deve essere uno dei suoi nodi.': 'The end of the virtual load on member {0} must be one of its nodes.',
+    'Il carico virtuale cita il nodo {0}, che non esiste.': 'The virtual load names node {0}, which does not exist.',
+    'Sul corpo libero lo spostamento assoluto non è definito: usa carichi virtuali autoequilibrati, come una rotazione relativa.':
+        'On a free body the absolute displacement is not defined: use self-balanced virtual loads, such as a relative rotation.',
+    'Il sistema virtuale non coincide con la struttura rilasciata. Scegli l’incognita iperstatica e riprova.':
+        'The virtual system does not match the released structure. Choose the redundant and try again.',
     'Compatibilità singolare. Attiva la deformabilità assiale e verifica le rigidezze.':
         'Singular compatibility. Turn on axial deformability and check the stiffnesses.',
     'Calcolo fuori scala. Controlla unità e valori inseriti.': 'The computation is out of range. Check units and values.',
@@ -1046,6 +1058,28 @@ const I18n = (() => {
     'Libera la traslazione orizzontale del nodo {0}.': 'Release the horizontal translation of node {0}.',
     'Libera la traslazione verticale del nodo {0}.': 'Release the vertical translation of node {0}.',
     'Libera la rotazione del nodo {0}.': 'Release the rotation of node {0}.',
+    'Spostamenti con il PLV': 'Displacements by virtual work',
+    'Spostamento da calcolare': 'Displacement to compute',
+    'Scegli lo spostamento da calcolare': 'Choose the displacement to compute',
+    'Scegli un nodo o un estremo d’asta: il foglio applica il carico unitario corrispondente e calcola lo spostamento con il principio dei lavori virtuali.':
+        'Choose a node or a member end: the sheet applies the matching unit load and computes the displacement by the principle of virtual work.',
+    'spostamento orizzontale di {0}': 'horizontal displacement of {0}',
+    'spostamento verticale di {0}': 'vertical displacement of {0}',
+    'rotazione del nodo {0}': 'rotation of node {0}',
+    'rotazione dell’estremo {0} dell’asta {1}': 'rotation of end {0} of member {1}',
+    'rotazione relativa alla cerniera in {0} dell’asta {1}': 'relative rotation at the hinge in {0} of member {1}',
+    'una forza unitaria': 'a unit force',
+    'una coppia unitaria': 'a unit couple',
+    'Sistema virtuale: {0} nel verso positivo di {1}, sulla struttura rilasciata del calcolo con le incognite iperstatiche nulle (teorema di riduzione). Sistema reale: la struttura finale.':
+        'Virtual system: {0} in the positive sense of {1}, on the released structure of the solution with zero redundants (reduction theorem). Real system: the final structure.',
+    '1 · {0} = Σ ∫ M′M/EJ dx + i contributi di deformazioni impresse, molle e cedimenti.':
+        '1 · {0} = Σ ∫ M′M/EJ dx + the contributions of imposed strains, springs and settlements.',
+    'flessione dal carico unitario': 'bending from the unit load',
+    'curvatura impressa': 'imposed curvature',
+    'totale': 'total',
+    'Sviluppi di calcolo': 'Worked integrals',
+    'Positivo verso destra, verso l’alto o in senso antiorario. M e M′ seguono la convenzione del quadro: fibre tese a destra percorrendo l’asta dalla prima lettera.':
+        'Positive to the right, upwards or anticlockwise. M and M′ follow the convention of the table: tension on the right walking along the member from its first letter.',
     'Libera la traslazione del nodo {0} normale al piano del carrello.': 'Release the translation of node {0} normal to the plane of the roller.',
     'Rimuovi la biella {0} e sostituiscila con il suo sforzo normale.': 'Remove bar {0} and replace it with its axial force.',
     'Consenti uno scorrimento assiale all’origine dell’asta {0}.': 'Allow an axial sliding at the start of member {0}.',
@@ -1556,6 +1590,122 @@ const Mechanics = (() => {
       release: requested
     };
   }
+  // Generalized displacement by the principle of virtual work. The virtual system is a set of unit loads
+  // on the released (isostatic) structure of the solution, which the reduction theorem allows:
+  //   Σ P'·δ = Σ ∫ M'M/EJ + N'N/EA + N'ε + M'θ + Σ W'W/k (member springs) + Σ R'R/k − Σ R'ū (supports).
+  // request.loads lists the virtual loads: {node, fx, fy, m} on a node, or {member: 'A/B', end: 'A', fx, fy, m}
+  // on one end of a beam, on the member side of its connection. A unit force gives a translation in Fb³/EJ,
+  // a unit couple a rotation in Fb²/EJ; opposite pairs give relative displacements.
+  function displacement(model, request, result = solve(model)) {
+    const loads = request && Array.isArray(request.loads) ? request.loads : [];
+    if (!loads.length)
+      fail('Lo spostamento richiede almeno un carico virtuale unitario.');
+    const forces = loads.some(l => l.fx || l.fy), couples = loads.some(l => l.m);
+    if (forces === couples)
+      fail('Un carico virtuale usa solo forze, per una traslazione, o solo coppie, per una rotazione.');
+    // The same structure with every given action removed and the unit loads in their place.
+    const virtual = JSON.parse(JSON.stringify(model));
+    for (const n of virtual.nodes) {
+      Object.assign(n, {fx: 0, fy: 0, m: 0});
+      if (Array.isArray(n.supports))
+        n.supports = n.supports.map(item => {
+          const plain = typeof item === 'string' ? {type: item} : {...item};
+          settleKeys.forEach(key => delete plain[key]);
+          return plain;
+        });
+      settleKeys.forEach(key => delete n[key]);
+    }
+    for (const e of virtual.members)
+      Object.assign(e, {qx: 0, qy: 0, eps: 0, kappa: 0, fxI: 0, fyI: 0, mI: 0, fxJ: 0, fyJ: 0, mJ: 0});
+    for (const l of loads) {
+      const values = [l.fx || 0, l.fy || 0, l.m || 0];
+      if (!values.every(finite))
+        fail('Controlla i valori del carico virtuale.');
+      if (l.member !== undefined) {
+        const [a, b] = String(l.member).split('/');
+        const e = virtual.members.find(m => (m.a === a && m.b === b) || (m.a === b && m.b === a));
+        if (!e)
+          fail('Il carico virtuale cita l’asta {0}, che non esiste.', l.member);
+        if (e.type === 'bar')
+          fail('Il carico virtuale su un estremo si assegna a una trave, non alla biella {0}.', l.member);
+        const end = l.end === e.a ? 'I' : l.end === e.b ? 'J' : '';
+        if (!end)
+          fail('L’estremo del carico virtuale sull’asta {0} deve essere uno dei suoi nodi.', l.member);
+        ['fx', 'fy', 'm'].forEach((key, d) => {
+          e[key + end] += values[d];
+        });
+      } else {
+        const n = virtual.nodes.find(v => v.id === l.node);
+        if (!n)
+          fail('Il carico virtuale cita il nodo {0}, che non esiste.', l.node);
+        n.fx += values[0];
+        n.fy += values[1];
+        n.m += values[2];
+      }
+    }
+    // The released structure of the solution: its unknowns are kept to zero.
+    virtual.release = result.release || model.release || '';
+    let unit;
+    try {
+      unit = solve(virtual);
+    } catch (error) {
+      if (/autoequilibrati/.test(error.message))
+        fail('Sul corpo libero lo spostamento assoluto non è definito: usa carichi virtuali autoequilibrati, come una rotazione relativa.');
+      throw error;
+    }
+    const ids = list => list.map(j => list === result.free ? result.descriptors[j].id : unit.descriptors[j].id).join();
+    if (ids(unit.free) !== ids(result.free))
+      fail('Il sistema virtuale non coincide con la struttura rilasciata. Scegli l’incognita iperstatica e riprova.');
+    const u = unit.primary, v = result.final;
+    const terms = result.elements.map((e, k) => {
+      const a = u.fields[k], b = v.fields[k];
+      const bend = integral(a.M, b.M, e.L) / e.ei;
+      const axial = model.axial ? integral(a.N, b.N, e.L) / e.ea : 0;
+      const stretch = integral(a.N, [e.eps], e.L), curvature = integral(a.M, [e.kappa], e.L);
+      let spring = 0;
+      if (e.springI)
+        spring += u.end[k].mi * v.end[k].mi / e.springI;
+      if (e.springJ)
+        spring += u.end[k].mj * v.end[k].mj / e.springJ;
+      return {member: e.key, bend, axial, stretch, curvature, spring, total: bend + axial + stretch + curvature + spring};
+    });
+    const supports = result.descriptors.flatMap((d, j) => {
+      if (d.kind !== 'r' || d.artificial || (!d.stiffness && !d.moved))
+        return [];
+      const spring = d.stiffness ? u.vector[j] * v.vector[j] / d.stiffness : 0, settle = -u.vector[j] * d.moved;
+      return [{label: d.label, node: d.node, d: d.d, stiffness: d.stiffness, moved: d.moved, virtual: u.vector[j], real: v.vector[j],
+               spring, settle, total: spring + settle}];
+    });
+    const value = [...terms, ...supports].reduce((sum, t) => sum + t.total, 0);
+    return {
+      name: request.name || '', loads, kind: forces ? 'translation' : 'rotation', unit: forces ? 'Fb³/EJ' : 'Fb²/EJ',
+      value, terms, supports, virtual: unit, model: virtual
+    };
+  }
+  // Displacements named as on the exam sheets, each with its unit loads: u_C, v_C and φ_C for node C,
+  // φ_AB for the end A of member AB (as W_AB is the couple there) and Δφ_AB for the rotation of that end
+  // relative to its node, across a hinge.
+  function displacementTargets(model) {
+    const list = [];
+    for (const n of model.nodes || []) {
+      const id = n.id;
+      list.push({key: 'n/' + id + '/x', symbol: 'u_' + id, kind: 'u', node: id, loads: [{node: id, fx: 1}]},
+                {key: 'n/' + id + '/y', symbol: 'v_' + id, kind: 'v', node: id, loads: [{node: id, fy: 1}]},
+                {key: 'n/' + id + '/r', symbol: 'φ_' + id, kind: 'φ', node: id, loads: [{node: id, m: 1}]});
+    }
+    for (const e of model.members || []) {
+      if (e.type === 'bar')
+        continue;
+      const member = e.a + '/' + e.b;
+      for (const [at, other, hinge] of [[e.a, e.b, e.hi], [e.b, e.a, e.hj]]) {
+        list.push({key: 'e/' + member + '/' + at, symbol: 'φ_' + at + other, kind: 'end', member, end: at, loads: [{member, end: at, m: 1}]});
+        if (hinge)
+          list.push({key: 'h/' + member + '/' + at, symbol: 'Δφ_' + at + other, kind: 'relative', member, end: at,
+                     loads: [{member, end: at, m: 1}, {node: at, m: -1}]});
+      }
+    }
+    return list;
+  }
   // Forces and couple that each member end receives from its node, in global axes: h, v and w.
   function endActions(r, state) {
     return r.elements.map((e, k) => {
@@ -1581,7 +1731,7 @@ const Mechanics = (() => {
     const norm = Math.hypot(dx, dy);
     return finite(norm) && norm > 1e-9 ? [dx / norm, dy / norm] : null;
   }
-  return {solve, evaluate, integral, supportAxes, springKeys, settleKeys, supportsOf, restraints, endActions, slideDirection};
+  return {solve, evaluate, integral, supportAxes, springKeys, settleKeys, supportsOf, restraints, endActions, displacement, displacementTargets, slideDirection};
 })();
 if (typeof module !== 'undefined')
   module.exports = Mechanics;
@@ -2102,7 +2252,9 @@ const Draft = (() => {
           nodes = new Map(model.nodes.map(n => [n.id, n]));
     const at = id => pos(nodes.get(id), view);
     // Loads are captioned as on the exam sheets: multiples of F, of W = Fb and of q = F/b.
-    const caption = (value, symbol) => (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
+    // The unit loads of a virtual system are pure numbers.
+    const caption = (value, symbol) => options.virtual ? fmt(Math.abs(value)) :
+        (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
     // A node is drawn as one hinge when at most one of its member ends transmits a couple.
     const centralHinges = new Set(model.nodes.filter(n => {
       if(n.m || Mechanics.supportsOf(n).some(item => Mechanics.supportAxes[item.type].includes(2))) return false;
@@ -2329,7 +2481,8 @@ const Draft = (() => {
           label(52, h - 45, 'x', faint, 10) + label(21, h - 76, 'y', faint, 10);
     }
     if (!editable) {
-      out+=signLegend(component,component==='M'?'Fb':'F',h);
+      // A virtual system gives its own units: b for M under a unit force, numbers under a unit couple.
+      out+=signLegend(component,options.virtual ? options.virtual[component] : component==='M'?'Fb':'F',h);
     }
     svg.innerHTML = out;
   }
@@ -2787,6 +2940,79 @@ const Report = (() => {
     return lines.length ? '<div class="formula developments">' + lines.join('<br>') + '</div>' : '';
   }
 
+  // Displacements that the virtual work sheet can compute: translations and rotations of the nodes,
+  // rotations of the beam ends and relative rotations at their hinges. Each comes with its unit loads.
+  function targets(model) {
+    const texts = {
+      u: t => tr('spostamento orizzontale di {0}', t.node), v: t => tr('spostamento verticale di {0}', t.node),
+      'φ': t => tr('rotazione del nodo {0}', t.node),
+      end: t => tr('rotazione dell’estremo {0} dell’asta {1}', t.end, t.member.replace('/', '')),
+      relative: t => tr('rotazione relativa alla cerniera in {0} dell’asta {1}', t.end, t.member.replace('/', ''))
+    };
+    return Mechanics.displacementTargets(model).map(t => [t.key, t.symbol, texts[t.kind](t), t.loads]);
+  }
+  // Virtual work sheet of one displacement: virtual system, table of the contributions and integrals.
+  function displacementSheet(model, r, ui, fmt, plot) {
+    const list = targets(model), chosen = list.find(t => t[0] === ui.target);
+    const picker = `<select id="plv-target" aria-label="${tr('Spostamento da calcolare')}"><option value="">${tr('Scegli lo spostamento da calcolare')}</option>${
+        list.map(([key, symbol, text]) => `<option value="${esc(key)}" ${chosen && chosen[0] === key ? 'selected' : ''}>${
+            esc(symbol.replace('_', ' ') + ' · ' + text)}</option>`).join('')}</select>`;
+    let html = `<h3>${tr('Spostamenti con il PLV')}</h3><div class="result-bar">${picker}</div>`;
+    if (!chosen)
+      return html + '<p class="help">' + tr('Scegli un nodo o un estremo d’asta: il foglio applica il carico unitario corrispondente e calcola lo spostamento con il principio dei lavori virtuali.') + '</p>';
+    let d;
+    try {
+      d = Mechanics.displacement(model, {name: chosen[1], loads: chosen[3]}, r);
+    } catch (err) {
+      return html + '<div class="note error-box">' + esc(tr(err.template || err.message, ...(err.args || []))) + '</div>';
+    }
+    const oi = d.kind === 'translation' ? 1 : 0, symbol = chosen[1];
+    const known = value => Math.abs(value) < 1e-12 ? '0' : fmt(value) + unitOf(1, 2 + oi);
+    const mv = 'M′', curved = r.elements.some(e => e.kappa);
+    const load = d.kind === 'translation' ? tr('una forza unitaria') : tr('una coppia unitaria');
+    html += `<p class="help">${name(tr('Sistema virtuale: {0} nel verso positivo di {1}, sulla struttura rilasciata del calcolo con le incognite iperstatiche nulle (teorema di riduzione). Sistema reale: la struttura finale.', load, symbol))} ${
+        name(tr('1 · {0} = Σ ∫ M′M/EJ dx + i contributi di deformazioni impresse, molle e cedimenti.', symbol))}</p>
+      <div class="diagram-sheet">${plot('plv-virtual', {model: d.model, result: d.virtual, state: d.virtual.primary, component: 'M', showLoads: true, virtual: oi ? {N: '1', T: '1', M: 'b'} : {N: '1/b', T: '1/b', M: '1'}},
+          mv + ' ' + tr('flessione dal carico unitario') + ' · ' + name(symbol))}</div>`;
+    const heads = ['→', mv + '(x)', 'M(x)', mv + 'M', '∫' + mv + 'M/EJ dx'];
+    let rows = '';
+    r.elements.forEach((e, k) => {
+      const a = d.virtual.primary.fields[k].M, b = r.final.fields[k].M;
+      rows += '<tr><td>' + name(e.a + e.b) + ' ' + lengthOf(e.L, fmt) + '</td><td>' + name(polynomial(a, 0, oi, fmt)) + '</td><td>' +
+          name(polynomial(b, 1, 1, fmt, '', true)) + '</td><td>' + name(polynomial(product(a, b), 1, 1 + oi, fmt)) +
+          '</td><td class="sum">' + name(known(d.terms[k].bend)) + '</td></tr>';
+    });
+    const extra = (tag, text, value) => {
+      rows += '<tr class="extra"><td>' + name(tag) + '</td><td colspan="3">' + text + '</td><td class="sum">' + name(known(value)) + '</td></tr>';
+    };
+    const sub = t => '<sub>' + esc(t) + '</sub>';
+    r.elements.forEach((e, k) => {
+      const t = d.terms[k], tag = e.a + e.b;
+      if (Math.abs(t.stretch) > 1e-12) extra(tag, tr('elongazione asta') + ' ∫N′' + 'ε' + sub(tag) + ' dx', t.stretch);
+      if (Math.abs(t.curvature) > 1e-12) extra(tag, tr('curvatura impressa') + ' ∫' + mv + 'θ' + sub(tag) + ' dx', t.curvature);
+      if (Math.abs(t.axial) > 1e-12) extra(tag, tr('deformabilità assiale') + ' ∫N′N/EA dx', t.axial);
+      if (Math.abs(t.spring) > 1e-12) extra(tag, tr('molla asta') + ' W′W/k' + sub(tag), t.spring);
+    });
+    for (const p of d.supports) {
+      if (Math.abs(p.spring) > 1e-12) extra(p.node, tr('molla del vincolo') + ' ' + name(p.label) + '′' + name(p.label) + '/k', p.spring);
+      if (Math.abs(p.settle) > 1e-12) extra(p.node, tr('cedimento nodo') + ' −' + name(p.label) + '′ ' + ['u', 'v', 'φ', 'w'][p.d] + sub(p.node), p.settle);
+    }
+    rows += '<tr class="extra"><td></td><td colspan="3">' + tr('totale') + ' = ' + name(symbol) + '</td><td class="sum"><strong>' + name(known(d.value)) + '</strong></td></tr>';
+    const limits = L => '<sub>0</sub><sup>' + lengthOf(L, fmt) + '</sup>';
+    const lines = r.elements.flatMap((e, k) => {
+      const value = d.terms[k].bend;
+      if (Math.abs(value) < 1e-12) return [];
+      const p = product(d.virtual.primary.fields[k].M, r.final.fields[k].M), stiff = Math.abs(e.ei - 1) < 1e-12 ? '1/EJ' : '1/(' + fmt(e.ei) + 'EJ)';
+      return ['∫' + limits(e.L) + ' (' + polynomial(p, 1, 1 + oi, fmt) + ') ' + stiff + ' dx = [' + polynomial(primitive(p), 1, 2 + oi, fmt) + ']' +
+          limits(e.L) + ' ' + stiff + ' = ' + fmt(value) + unitOf(1, 2 + oi) + ' <span class="subtext">' + esc(e.a + e.b) + '</span>'];
+    });
+    return html + `<div class="result-card"><div class="cap">${name(symbol)} · ${esc(chosen[2])}</div><div class="big">${fmt(d.value)} <small>${
+        unitOf(1, 2 + oi)}</small></div></div>
+      <div class="scroll"><table class="quadro"><thead><tr>${heads.map(t => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+      ${lines.length ? '<details open><summary>' + tr('Sviluppi di calcolo') + '</summary><div class="formula developments">' + lines.join('<br>') + '</div></details>' : ''}
+      <p class="help">${tr('Positivo verso destra, verso l’alto o in senso antiorario. M e M′ seguono la convenzione del quadro: fibre tese a destra percorrendo l’asta dalla prima lettera.')}</p>`;
+  }
+
   function render(host, model, r, ui, onChange) {
     const fmt = ui.decimals ? NumericDisplay.decimal : NumericDisplay.fraction;
     const section = CrossSection.evaluate(model, r);
@@ -2893,7 +3119,8 @@ const Report = (() => {
                        ...[r.primary, ...r.service, r.final].map(s => fmt(s.vector[i]))]))}`;
     } else if (!unknowns.length) {
       body =
-          '<h3>' + tr('Struttura isostatica') + '</h3><p>' + tr('Le equazioni di equilibrio determinano tutte le reazioni e le azioni interne. La struttura principale coincide con quella finale.') + '</p>';
+          '<h3>' + tr('Struttura isostatica') + '</h3><p>' + tr('Le equazioni di equilibrio determinano tutte le reazioni e le azioni interne. La struttura principale coincide con quella finale.') + '</p>' +
+          displacementSheet(model, r, ui, fmt, plot);
     } else {
       const many = unknowns.length > 1, X = i => many ? xi(i) : 'X';
       const choices = unknowns.map((d, i) => `<li><strong>${name(X(i) + ' = ' + d.label)}</strong> · ${esc(release(d, model))}</li>`).join('');
@@ -2911,7 +3138,8 @@ const Report = (() => {
         <h3>${tr('Soluzione e sovrapposizione')}</h3><div class="formula">${
           r.flexibility.map((row, i) => fmt(r.delta[i]) + row.map((v, j) => (v < 0 ? ' − ' : ' + ') + fmt(Math.abs(v)) + ' ' + X(j)).join('') + ' = 0').join('<br>')}<br>${
           r.X.map((x, j) => name(X(j) + ' = ' + unknowns[j].label) + ' = ' + fmt(x) + ' ' + unknowns[j].unit).join(' · ')}</div>
-        <p>${name(tr('Per ciascuna azione S ∈ {N, T, M} il diagramma finale si ottiene da S = S_o + Σ X S_x.'))}</p>`;
+        <p>${name(tr('Per ciascuna azione S ∈ {N, T, M} il diagramma finale si ottiene da S = S_o + Σ X S_x.'))}</p>
+        ${displacementSheet(model, r, ui, fmt, plot)}`;
     }
     host.innerHTML = nav + '<div class="report-body">' + body + '</div>';
     host.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => onChange({tab: b.dataset.tab}));
@@ -2919,6 +3147,9 @@ const Report = (() => {
     const select = host.querySelector('#report-stage');
     if (select)
       select.onchange = () => onChange({stage: select.value});
+    const target = host.querySelector('#plv-target');
+    if (target)
+      target.onchange = () => onChange({target: target.value});
     const member = host.querySelector('#member-equations');
     if (member)
       member.onchange = () => onChange({member: Number(member.value)});
@@ -2933,10 +3164,11 @@ const Report = (() => {
       if (options.exploded)
         Draft.reactions(svg, model, r, endActions(r, options.state), w, h, ui.decimals);
       else
-        Draft.draw(svg, model, Draft.viewport(model.nodes, w, h, Boolean(options.schema)), {result: r, decimals: ui.decimals, ...options});
+        // A virtual system brings its own model, with the unit loads, and its own solution.
+        Draft.draw(svg, options.model || model, Draft.viewport(model.nodes, w, h, Boolean(options.schema)), {result: r, decimals: ui.decimals, ...options});
     }
   }
-  return {render, endActions, polynomial, reversed};
+  return {render, endActions, polynomial, reversed, targets};
 })();
 if (typeof module !== 'undefined')
   module.exports = Report;
@@ -3059,7 +3291,20 @@ const TrussAPI = (() => {
       grid: ['number', 0.5, 'passo della griglia dell’editor [b]'],
       ref: ['object', undefined, '{b: mm, F: N} valori di riferimento per la sezione'],
       section: ['object', undefined, '{from, to, at, cut, profile: [[y, larghezza], ...]} verifica della sezione in mm'],
-      note: ['string', undefined, 'nota mostrata nell’editor']
+      note: ['string', undefined, 'nota mostrata nell’editor'],
+      displacements: ['list', [], 'spostamenti da calcolare con il PLV: ["v_C", "φ_B", "φ_AB", "Δφ_AB"] o [{name, loads: [...]}]']
+    },
+    displacement: {
+      name: ['string', undefined, 'nome dello spostamento nei risultati'],
+      loads: ['list', undefined, 'carichi virtuali unitari: [{node: "C", fy: 1}] o [{member: "A/B", end: "A", m: 1}]']
+    },
+    virtualLoad: {
+      node: ['string', undefined, 'nodo su cui agisce il carico virtuale'],
+      member: ['string', undefined, 'oppure asta "A/B": il carico agisce sul suo estremo end, dal lato dell’asta'],
+      end: ['string', undefined, 'con member: nodo dell’estremo'],
+      fx: ['number', 0, 'forza virtuale H (traslazione orizzontale)'],
+      fy: ['number', 0, 'forza virtuale V (traslazione verticale)'],
+      m: ['number', 0, 'coppia virtuale (rotazione)']
     },
     node: {
       id: ['string', undefined, 'nome del nodo: 1-14 lettere, cifre, _ o -'],
@@ -3113,7 +3358,7 @@ const TrussAPI = (() => {
     }
   };
   // Fields without a default that every node, support and member must give.
-  const required = new Set(['id', 'x', 'y', 'type', 'a', 'b']);
+  const required = new Set(['id', 'x', 'y', 'type', 'a', 'b', 'loads']);
   // Names an agent may guess for a field that has another name here.
   const hints = {
     hinge: 'Use hi: true for a hinge at end a, hj: true at end b.',
@@ -3362,6 +3607,52 @@ const TrussAPI = (() => {
       }
       return e;
     });
+    // Displacements by virtual work: a symbol of the sheets, or explicit unit loads.
+    if (!errors.length) {
+      const named = M.displacementTargets(model), symbols = named.map(t => t.symbol);
+      const ascii = text => text.replace(/^dphi_/i, 'Δφ_').replace(/^phi_/i, 'φ_');
+      model.displacements = model.displacements.map((raw, k) => {
+        const path = `displacements[${k}]`;
+        if (typeof raw === 'string') {
+          const found = named.find(t => t.symbol === ascii(raw));
+          if (!found)
+            error(path, `Unknown displacement "${raw}".` + suggest(ascii(raw), symbols) +
+                  ' Use u_C, v_C, φ_C (node C), φ_AB (end A of beam AB) or Δφ_AB (relative rotation at a hinge in A), or {name, loads}.');
+          return found ? {name: found.symbol, loads: found.loads} : null;
+        }
+        const item = read(raw, fields.displacement, path);
+        if (!item || !Array.isArray(item.loads))
+          return null;
+        if (!item.loads.length)
+          error(path + '.loads', 'Give at least one unit virtual load.');
+        item.loads = item.loads.map((rawLoad, j) => {
+          const where = `${path}.loads[${j}]`, l = read(rawLoad, fields.virtualLoad, where);
+          if (!l)
+            return null;
+          if ((l.node === undefined) === (l.member === undefined))
+            error(where, 'Give either node or member with end.');
+          else if (l.node !== undefined && !ids.has(l.node))
+            error(where + '.node', `Node "${l.node}" does not exist.` + suggest(l.node, [...ids.keys()]));
+          else if (l.member !== undefined) {
+            const [a, b] = l.member.split('/'), e = model.members.find(m => (m.a === a && m.b === b) || (m.a === b && m.b === a));
+            if (!e)
+              error(where + '.member', `Member "${l.member}" does not exist. Write it as "A/B".`);
+            else if (![e.a, e.b].includes(l.end))
+              error(where + '.end', `end must be "${e.a}" or "${e.b}", a node of member ${l.member}.`);
+          }
+          for (const key of ['fx', 'fy', 'm'])
+            if (l[key] === 0)
+              delete l[key];
+          return l;
+        }).filter(Boolean);
+        const forces = item.loads.some(l => l.fx || l.fy), couples = item.loads.some(l => l.m);
+        if (item.loads.length && forces === couples)
+          error(path + '.loads', 'Use only forces (fx, fy) for a translation or only couples (m) for a rotation.');
+        if (!item.name)
+          item.name = 'δ' + (k + 1);
+        return item;
+      }).filter(Boolean);
+    }
     if (model.section !== undefined) {
       const s = model.section;
       if (!(s && ['from', 'to', 'at'].every(key => typeof s[key] === 'string') && Number.isFinite(s.cut) && Section && Section.valid(s.profile)))
@@ -3392,7 +3683,7 @@ const TrussAPI = (() => {
 
   const clean = v => Math.abs(v) < 1e-12 ? 0 : Number(v.toPrecision(12));
   const text = v => Numbers ? Numbers.fraction(v) : String(clean(v));
-  const exact = v => ({value: clean(v), text: text(v)});
+  const exact = v => ({value: clean(v), text: Math.abs(v) < 1e-12 ? '0' : text(v)});
   // A solver error as {path, message, it, en}: the Italian template filled in, and its English translation.
   function solverError(err) {
     const template = err.template || err.message, args = err.args || [];
@@ -3454,6 +3745,32 @@ const TrussAPI = (() => {
       unknowns, reactions, members,
       compatibility: {delta: r.delta.map(clean), flexibility: r.flexibility.map(row => row.map(clean))}
     };
+    // The virtual work sheet of every unknown: known term and flexibility, member by member.
+    const parts = t => ({bend: clean(t.bend), axial: clean(t.axial), imposed: clean(t.imposed), spring: clean(t.spring), total: clean(t.total)});
+    const supportParts = p => ({label: p.label, node: p.node, stiffness: clean(p.stiffness), moved: clean(p.moved),
+                                spring: clean(p.spring), settle: clean(p.settle), total: clean(p.total)});
+    result.plv = unknowns.map((u, i) => ({
+      symbol: u.symbol, label: u.label,
+      knownTerm: {...exact(r.delta[i]), members: r.work0[i].map((t, k) => ({member: r.elements[k].name.replace('–', ''), ...parts(t)})),
+                  supports: r.support0[i].map(supportParts)},
+      flexibility: unknowns.map((v, j) => ({with: v.symbol, ...exact(r.flexibility[i][j]),
+                                            members: r.workX[i][j].map((t, k) => ({member: r.elements[k].name.replace('–', ''), ...parts(t)})),
+                                            supports: r.supportX[i][j].map(supportParts)}))
+    }));
+    // Displacements asked in model.displacements, each from its own virtual system.
+    result.displacements = model.displacements.map(request => {
+      try {
+        const d = M.displacement(model, request, r);
+        return {
+          name: request.name, kind: d.kind, unit: d.unit, ...exact(d.value), loads: request.loads,
+          members: d.terms.map((t, k) => ({member: r.elements[k].name.replace('–', ''), bend: clean(t.bend), axial: clean(t.axial),
+                                           stretch: clean(t.stretch), curvature: clean(t.curvature), spring: clean(t.spring), total: clean(t.total)})),
+          supports: d.supports.map(supportParts)
+        };
+      } catch (err) {
+        return {name: request.name, error: solverError(err)};
+      }
+    });
     if (model.section && Section) {
       const s = Section.evaluate(model, r);
       if (s)
@@ -3483,9 +3800,12 @@ const TrussAPI = (() => {
       '  aste A/B/n (sforzo normale), A/B/mi (coppia W_AB all’estremo a), A/B/mj (W_BA all’estremo b). Vale anche l’etichetta: "W_AB".',
       'Collegamenti agli estremi delle travi: cerniera hi/hj: true; pattino slideI/slideJ; carrello interno = cerniera + slide.',
       'Risultato: M positivo tende il lato tratteggiato (fiberSide); polinomi in x da a, coefficienti crescenti.',
+      'PLV: result.plv dà termine noto e flessibilità di ogni incognita asta per asta. Spostamenti: displacements: ["v_C", "φ_B", "φ_AB", "Δφ_AB"]',
+      '  (oppure "phi_B", "dphi_AB") → result.displacements con valore, unità Fb³/EJ o Fb²/EJ e contributi; positivi a destra, in alto, antiorari.',
       'Tipi di vincolo (supports[].type):\n' + Object.entries(SUPPORT_TYPES).map(([k, v]) => '  ' + k + ': ' + v).join('\n'),
       table('Modello', fields.model), table('Nodo (nodes[])', fields.node), table('Vincolo (nodes[].supports[])', fields.support),
-      table('Asta (members[])', fields.member)
+      table('Asta (members[])', fields.member), table('Spostamento (displacements[])', fields.displacement),
+      table('Carico virtuale (displacements[].loads[])', fields.virtualLoad)
     ].join('\n');
   }
 

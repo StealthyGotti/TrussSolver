@@ -92,6 +92,28 @@ I file salvati prima della versione 3, con `"support": "pin"` e le molle sul nod
 
 Componenti: 0 = H, 1 = V, 2 = W, 3 = R del carrello inclinato.
 
+## Spostamenti con il PLV
+
+`displacements` chiede spostamenti e rotazioni calcolati con il principio dei lavori virtuali: per ognuno il programma applica il carico unitario virtuale sulla struttura isostatica principale (teorema di riduzione), calcola M′, N′, R′ e integra ∫M′M/EJ dx con il sistema reale finale.
+
+| Simbolo | Significato | Carico virtuale |
+| --- | --- | --- |
+| `u_C` | spostamento orizzontale del nodo C | F = 1 orizzontale in C |
+| `v_C` | spostamento verticale del nodo C | F = 1 verticale in C |
+| `φ_C` (`phi_C`) | rotazione del nodo C | coppia unitaria in C |
+| `φ_AB` (`phi_AB`) | rotazione dell’estremo A dell’asta AB | coppia unitaria sull’estremo A dell’asta |
+| `Δφ_AB` (`dphi_AB`) | rotazione relativa alla cerniera in A dell’asta AB | coppie unitarie opposte su asta e nodo |
+
+```json
+{"displacements": ["v_C", "phi_B", {"name": "δ", "loads": [{"node": "C", "fx": 1}, {"node": "D", "fx": -1}]}]}
+```
+
+Il terzo è uno spostamento relativo con un carico virtuale scritto a mano: ogni elemento di `loads` ha `node` oppure `member` (`"A/B"`) con `end`, e componenti `fx`, `fy`, `m`. Non si mescolano forze e coppie nello stesso spostamento.
+
+Positivi verso destra, verso l’alto e in senso antiorario (concordi con il carico unitario). Uno spostamento esce in Fb³/EJ, una rotazione in Fb²/EJ. Su un corpo libero gli spostamenti assoluti danno errore, le rotazioni relative no.
+
+Nella pagina: scheda **Lavori virtuali → Spostamenti con il PLV**, con il sistema virtuale disegnato, il quadro M′, M, M′M e gli integrali svolti.
+
 ## Risposta
 
 ```js
@@ -110,6 +132,17 @@ Componenti: 0 = H, 1 = V, 2 = W, 3 = R del carrello inclinato.
       endForces: {A: {H, V, W}, B: {H, V, W}}        // azioni del nodo sull’estremo, assi globali
     }],
     compatibility: {delta: [...], flexibility: [[...]]},
+    plv: [{                    // quadro del PLV per ogni incognita
+      symbol: "X", label: "V_B",
+      knownTerm: {value, text, members: [{member, bend, axial, imposed, spring, total}], supports: [...]},
+      flexibility: [{with: "X", value, text, members: [...], supports: [...]}]
+    }],
+    displacements: [{          // uno per ogni elemento di model.displacements
+      name: "v_C", kind: "translation"|"rotation", unit: "Fb³/EJ"|"Fb²/EJ", value, text,
+      loads: [{node: "C", fy: 1}],
+      members: [{member, bend, axial, stretch, curvature, spring, total}],
+      supports: [...]          // molle R′R/k e cedimenti −R′ū dei vincoli
+    }],                        // {name, error} se quello spostamento non si può calcolare
     section: {...}             // solo se il modello ha la verifica della sezione
   }
 }

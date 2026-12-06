@@ -203,7 +203,9 @@ const Draft = (() => {
           nodes = new Map(model.nodes.map(n => [n.id, n]));
     const at = id => pos(nodes.get(id), view);
     // Loads are captioned as on the exam sheets: multiples of F, of W = Fb and of q = F/b.
-    const caption = (value, symbol) => (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
+    // The unit loads of a virtual system are pure numbers.
+    const caption = (value, symbol) => options.virtual ? fmt(Math.abs(value)) :
+        (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
     // A node is drawn as one hinge when at most one of its member ends transmits a couple.
     const centralHinges = new Set(model.nodes.filter(n => {
       if(n.m || Mechanics.supportsOf(n).some(item => Mechanics.supportAxes[item.type].includes(2))) return false;
@@ -430,7 +432,8 @@ const Draft = (() => {
           label(52, h - 45, 'x', faint, 10) + label(21, h - 76, 'y', faint, 10);
     }
     if (!editable) {
-      out+=signLegend(component,component==='M'?'Fb':'F',h);
+      // A virtual system gives its own units: b for M under a unit force, numbers under a unit couple.
+      out+=signLegend(component,options.virtual ? options.virtual[component] : component==='M'?'Fb':'F',h);
     }
     svg.innerHTML = out;
   }

@@ -105,3 +105,30 @@ test('Riga di comando: risultati in JSON e codice di uscita', () => {
   assert.equal(example.release, 'A/E/mi');
   assert.match(execFileSync('node', [cli, '--help'], {encoding: 'utf8'}), /supports/);
 });
+
+test('Quadro PLV e spostamenti nel JSON', () => {
+  const exam = TrussAPI.solve(TrussAPI.example(0)).result;
+  // Tema 1: δo = 13/6, f = 8/3 and the elongation of the bar AB gives −2 in the known term.
+  assert.equal(exam.plv[0].knownTerm.text, '13/6');
+  assert.equal(exam.plv[0].flexibility[0].text, '8/3');
+  assert.equal(exam.plv[0].knownTerm.members.find(t => t.member === 'AB').imposed, -2);
+  const m = {
+    nodes: [{id: 'A', x: 0, y: 0, supports: ['pin']}, {id: 'C', x: 2, y: 0}, {id: 'B', x: 4, y: 0, supports: ['rollerY']}],
+    members: [{a: 'A', b: 'C', qy: -1}, {a: 'C', b: 'B', qy: -1}],
+    displacements: ['v_C', 'phi_A', 'φ_CA', {name: 'w', loads: [{member: 'A/C', end: 'C', m: 1}]}]
+  };
+  const {result} = TrussAPI.solve(m);
+  assert.deepEqual(result.displacements.map(d => [d.name, d.text, d.unit]),
+                   [['v_C', '-10/3', 'Fb³/EJ'], ['φ_A', '-8/3', 'Fb²/EJ'], ['φ_CA', '0', 'Fb²/EJ'], ['w', '0', 'Fb²/EJ']]);
+  assert.equal(result.displacements[0].members.length, 2);
+  // An absolute displacement of a free body is reported on its own, without failing the solution.
+  const free = TrussAPI.example(0);
+  free.displacements = ['v_G', 'Δφ_DC'];
+  const answer = TrussAPI.solve(free);
+  assert.equal(answer.ok, true);
+  assert.match(answer.result.displacements[0].error.message, /free body/);
+  assert.equal(answer.result.displacements[1].kind, 'rotation');
+  // Wrong requests point to the field.
+  const bad = TrussAPI.solve({...m, displacements: ['v_Z', {loads: [{node: 'C', fy: 1, m: 1}]}, {loads: [{member: 'A/C', end: 'B', m: 1}]}]});
+  assert.deepEqual(bad.errors.map(e => e.path), ['displacements[0]', 'displacements[1].loads', 'displacements[2].loads[0].end']);
+});

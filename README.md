@@ -90,7 +90,7 @@ Tutte le aste dei temi hanno rigidezza EJ, cioè `1`, già impostata. Puoi scriv
 | **Azioni interne** | I diagrammi N, T e M della struttura finale, della principale e di servizio. Sotto, le equazioni N(x), T(x) e M(x) dell’asta che scegli |
 | **Reazioni** | Ogni asta isolata con le forze ai suoi estremi, e le reazioni dei vincoli |
 | **Equilibrio** | Il sistema delle equazioni di equilibrio |
-| **Lavori virtuali** | Schema di calcolo, diagrammi M₀ e Mₓ, quadro dei contributi del PLV, integrali svolti e valore di X |
+| **Lavori virtuali** | Schema di calcolo, diagrammi M₀ e Mₓ, quadro dei contributi del PLV, integrali svolti e valore di X; spostamento o rotazione di qualsiasi punto con il carico unitario virtuale, il suo quadro e gli integrali |
 | **Sezione** | Baricentro, momenti d’inerzia e tensioni σ, τ e von Mises |
 
 Il **tratteggio** accanto a ogni asta indica il lato teso per momento positivo. All’inizio sta a destra di chi percorre l’asta dalla prima alla seconda lettera, come sulle tracce.

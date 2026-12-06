@@ -91,3 +91,19 @@ test('Risultati in inglese: tutte le schede dei cinque temi senza testi mancanti
   const italian = load();
   assert.match(tab(italian, italian.Models.examples[0], 'section', {decimals: true}), /38,98/);
 });
+
+test('Spostamenti con il PLV in inglese: ogni tipo di spostamento dei temi senza testi mancanti', () => {
+  const api = load();
+  api.I18n.use('en');
+  api.NumericDisplay.setLocale(api.I18n.locale);
+  for (const model of api.Models.examples) {
+    const kinds = new Set();
+    for (const target of api.Mechanics.displacementTargets(model)) {
+      if (kinds.has(target.kind)) continue;
+      kinds.add(target.kind);
+      const text = tab(api, model, 'plv', {target: target.key});
+      assert.match(text, /Displacements by virtual work/);
+    }
+  }
+  assert.deepEqual([...api.I18n.missing], []);
+});

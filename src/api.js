@@ -39,7 +39,20 @@ const TrussAPI = (() => {
       grid: ['number', 0.5, 'passo della griglia dell’editor [b]'],
       ref: ['object', undefined, '{b: mm, F: N} valori di riferimento per la sezione'],
       section: ['object', undefined, '{from, to, at, cut, profile: [[y, larghezza], ...]} verifica della sezione in mm'],
-      note: ['string', undefined, 'nota mostrata nell’editor']
+      note: ['string', undefined, 'nota mostrata nell’editor'],
+      displacements: ['list', [], 'spostamenti da calcolare con il PLV: ["v_C", "φ_B", "φ_AB", "Δφ_AB"] o [{name, loads: [...]}]']
+    },
+    displacement: {
+      name: ['string', undefined, 'nome dello spostamento nei risultati'],
+      loads: ['list', undefined, 'carichi virtuali unitari: [{node: "C", fy: 1}] o [{member: "A/B", end: "A", m: 1}]']
+    },
+    virtualLoad: {
+      node: ['string', undefined, 'nodo su cui agisce il carico virtuale'],
+      member: ['string', undefined, 'oppure asta "A/B": il carico agisce sul suo estremo end, dal lato dell’asta'],
+      end: ['string', undefined, 'con member: nodo dell’estremo'],
+      fx: ['number', 0, 'forza virtuale H (traslazione orizzontale)'],
+      fy: ['number', 0, 'forza virtuale V (traslazione verticale)'],
+      m: ['number', 0, 'coppia virtuale (rotazione)']
     },
     node: {
       id: ['string', undefined, 'nome del nodo: 1-14 lettere, cifre, _ o -'],
@@ -93,7 +106,7 @@ const TrussAPI = (() => {
     }
   };
   // Fields without a default that every node, support and member must give.
-  const required = new Set(['id', 'x', 'y', 'type', 'a', 'b']);
+  const required = new Set(['id', 'x', 'y', 'type', 'a', 'b', 'loads']);
   // Names an agent may guess for a field that has another name here.
   const hints = {
     hinge: 'Use hi: true for a hinge at end a, hj: true at end b.',
@@ -342,6 +355,52 @@ const TrussAPI = (() => {
       }
       return e;
     });
+    // Displacements by virtual work: a symbol of the sheets, or explicit unit loads.
+    if (!errors.length) {
+      const named = M.displacementTargets(model), symbols = named.map(t => t.symbol);
+      const ascii = text => text.replace(/^dphi_/i, 'Δφ_').replace(/^phi_/i, 'φ_');
+      model.displacements = model.displacements.map((raw, k) => {
+        const path = `displacements[${k}]`;
+        if (typeof raw === 'string') {
+          const found = named.find(t => t.symbol === ascii(raw));
+          if (!found)
+            error(path, `Unknown displacement "${raw}".` + suggest(ascii(raw), symbols) +
+                  ' Use u_C, v_C, φ_C (node C), φ_AB (end A of beam AB) or Δφ_AB (relative rotation at a hinge in A), or {name, loads}.');
+          return found ? {name: found.symbol, loads: found.loads} : null;
+        }
+        const item = read(raw, fields.displacement, path);
+        if (!item || !Array.isArray(item.loads))
+          return null;
+        if (!item.loads.length)
+          error(path + '.loads', 'Give at least one unit virtual load.');
+        item.loads = item.loads.map((rawLoad, j) => {
+          const where = `${path}.loads[${j}]`, l = read(rawLoad, fields.virtualLoad, where);
+          if (!l)
+            return null;
+          if ((l.node === undefined) === (l.member === undefined))
+            error(where, 'Give either node or member with end.');
+          else if (l.node !== undefined && !ids.has(l.node))
+            error(where + '.node', `Node "${l.node}" does not exist.` + suggest(l.node, [...ids.keys()]));
+          else if (l.member !== undefined) {
+            const [a, b] = l.member.split('/'), e = model.members.find(m => (m.a === a && m.b === b) || (m.a === b && m.b === a));
+            if (!e)
+              error(where + '.member', `Member "${l.member}" does not exist. Write it as "A/B".`);
+            else if (![e.a, e.b].includes(l.end))
+              error(where + '.end', `end must be "${e.a}" or "${e.b}", a node of member ${l.member}.`);
+          }
+          for (const key of ['fx', 'fy', 'm'])
+            if (l[key] === 0)
+              delete l[key];
+          return l;
+        }).filter(Boolean);
+        const forces = item.loads.some(l => l.fx || l.fy), couples = item.loads.some(l => l.m);
+        if (item.loads.length && forces === couples)
+          error(path + '.loads', 'Use only forces (fx, fy) for a translation or only couples (m) for a rotation.');
+        if (!item.name)
+          item.name = 'δ' + (k + 1);
+        return item;
+      }).filter(Boolean);
+    }
     if (model.section !== undefined) {
       const s = model.section;
       if (!(s && ['from', 'to', 'at'].every(key => typeof s[key] === 'string') && Number.isFinite(s.cut) && Section && Section.valid(s.profile)))
@@ -372,7 +431,7 @@ const TrussAPI = (() => {
 
   const clean = v => Math.abs(v) < 1e-12 ? 0 : Number(v.toPrecision(12));
   const text = v => Numbers ? Numbers.fraction(v) : String(clean(v));
-  const exact = v => ({value: clean(v), text: text(v)});
+  const exact = v => ({value: clean(v), text: Math.abs(v) < 1e-12 ? '0' : text(v)});
   // A solver error as {path, message, it, en}: the Italian template filled in, and its English translation.
   function solverError(err) {
     const template = err.template || err.message, args = err.args || [];
@@ -434,6 +493,32 @@ const TrussAPI = (() => {
       unknowns, reactions, members,
       compatibility: {delta: r.delta.map(clean), flexibility: r.flexibility.map(row => row.map(clean))}
     };
+    // The virtual work sheet of every unknown: known term and flexibility, member by member.
+    const parts = t => ({bend: clean(t.bend), axial: clean(t.axial), imposed: clean(t.imposed), spring: clean(t.spring), total: clean(t.total)});
+    const supportParts = p => ({label: p.label, node: p.node, stiffness: clean(p.stiffness), moved: clean(p.moved),
+                                spring: clean(p.spring), settle: clean(p.settle), total: clean(p.total)});
+    result.plv = unknowns.map((u, i) => ({
+      symbol: u.symbol, label: u.label,
+      knownTerm: {...exact(r.delta[i]), members: r.work0[i].map((t, k) => ({member: r.elements[k].name.replace('–', ''), ...parts(t)})),
+                  supports: r.support0[i].map(supportParts)},
+      flexibility: unknowns.map((v, j) => ({with: v.symbol, ...exact(r.flexibility[i][j]),
+                                            members: r.workX[i][j].map((t, k) => ({member: r.elements[k].name.replace('–', ''), ...parts(t)})),
+                                            supports: r.supportX[i][j].map(supportParts)}))
+    }));
+    // Displacements asked in model.displacements, each from its own virtual system.
+    result.displacements = model.displacements.map(request => {
+      try {
+        const d = M.displacement(model, request, r);
+        return {
+          name: request.name, kind: d.kind, unit: d.unit, ...exact(d.value), loads: request.loads,
+          members: d.terms.map((t, k) => ({member: r.elements[k].name.replace('–', ''), bend: clean(t.bend), axial: clean(t.axial),
+                                           stretch: clean(t.stretch), curvature: clean(t.curvature), spring: clean(t.spring), total: clean(t.total)})),
+          supports: d.supports.map(supportParts)
+        };
+      } catch (err) {
+        return {name: request.name, error: solverError(err)};
+      }
+    });
     if (model.section && Section) {
       const s = Section.evaluate(model, r);
       if (s)
@@ -463,9 +548,12 @@ const TrussAPI = (() => {
       '  aste A/B/n (sforzo normale), A/B/mi (coppia W_AB all’estremo a), A/B/mj (W_BA all’estremo b). Vale anche l’etichetta: "W_AB".',
       'Collegamenti agli estremi delle travi: cerniera hi/hj: true; pattino slideI/slideJ; carrello interno = cerniera + slide.',
       'Risultato: M positivo tende il lato tratteggiato (fiberSide); polinomi in x da a, coefficienti crescenti.',
+      'PLV: result.plv dà termine noto e flessibilità di ogni incognita asta per asta. Spostamenti: displacements: ["v_C", "φ_B", "φ_AB", "Δφ_AB"]',
+      '  (oppure "phi_B", "dphi_AB") → result.displacements con valore, unità Fb³/EJ o Fb²/EJ e contributi; positivi a destra, in alto, antiorari.',
       'Tipi di vincolo (supports[].type):\n' + Object.entries(SUPPORT_TYPES).map(([k, v]) => '  ' + k + ': ' + v).join('\n'),
       table('Modello', fields.model), table('Nodo (nodes[])', fields.node), table('Vincolo (nodes[].supports[])', fields.support),
-      table('Asta (members[])', fields.member)
+      table('Asta (members[])', fields.member), table('Spostamento (displacements[])', fields.displacement),
+      table('Carico virtuale (displacements[].loads[])', fields.virtualLoad)
     ].join('\n');
   }
 

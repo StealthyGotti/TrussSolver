@@ -88,7 +88,7 @@ Every member of the exams has stiffness EJ, that is `1`, already set. You can ty
 | **Internal forces** | The N, T and M diagrams of the final, primary and unit-load structures. Below, the equations N(x), T(x) and M(x) of the member you choose |
 | **Reactions** | Every member isolated with the forces at its ends, and the support reactions |
 | **Equilibrium** | The system of equilibrium equations |
-| **Virtual work** | Released structure, M₀ and Mₓ diagrams, virtual work table, worked integrals and the value of X |
+| **Virtual work** | Released structure, M₀ and Mₓ diagrams, virtual work table, worked integrals and the value of X; displacement or rotation of any point with the unit virtual load, its table and integrals |
 | **Cross-section** | Centroid, moments of inertia and the stresses σ, τ and von Mises |
 
 The **dashed line** beside each member marks the side in tension for a positive moment. At first it is on the right of someone walking along the member from its first to its second letter, as on the exam sheets.

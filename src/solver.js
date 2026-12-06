@@ -433,6 +433,122 @@ const Mechanics = (() => {
       release: requested
     };
   }
+  // Generalized displacement by the principle of virtual work. The virtual system is a set of unit loads
+  // on the released (isostatic) structure of the solution, which the reduction theorem allows:
+  //   Σ P'·δ = Σ ∫ M'M/EJ + N'N/EA + N'ε + M'θ + Σ W'W/k (member springs) + Σ R'R/k − Σ R'ū (supports).
+  // request.loads lists the virtual loads: {node, fx, fy, m} on a node, or {member: 'A/B', end: 'A', fx, fy, m}
+  // on one end of a beam, on the member side of its connection. A unit force gives a translation in Fb³/EJ,
+  // a unit couple a rotation in Fb²/EJ; opposite pairs give relative displacements.
+  function displacement(model, request, result = solve(model)) {
+    const loads = request && Array.isArray(request.loads) ? request.loads : [];
+    if (!loads.length)
+      fail('Lo spostamento richiede almeno un carico virtuale unitario.');
+    const forces = loads.some(l => l.fx || l.fy), couples = loads.some(l => l.m);
+    if (forces === couples)
+      fail('Un carico virtuale usa solo forze, per una traslazione, o solo coppie, per una rotazione.');
+    // The same structure with every given action removed and the unit loads in their place.
+    const virtual = JSON.parse(JSON.stringify(model));
+    for (const n of virtual.nodes) {
+      Object.assign(n, {fx: 0, fy: 0, m: 0});
+      if (Array.isArray(n.supports))
+        n.supports = n.supports.map(item => {
+          const plain = typeof item === 'string' ? {type: item} : {...item};
+          settleKeys.forEach(key => delete plain[key]);
+          return plain;
+        });
+      settleKeys.forEach(key => delete n[key]);
+    }
+    for (const e of virtual.members)
+      Object.assign(e, {qx: 0, qy: 0, eps: 0, kappa: 0, fxI: 0, fyI: 0, mI: 0, fxJ: 0, fyJ: 0, mJ: 0});
+    for (const l of loads) {
+      const values = [l.fx || 0, l.fy || 0, l.m || 0];
+      if (!values.every(finite))
+        fail('Controlla i valori del carico virtuale.');
+      if (l.member !== undefined) {
+        const [a, b] = String(l.member).split('/');
+        const e = virtual.members.find(m => (m.a === a && m.b === b) || (m.a === b && m.b === a));
+        if (!e)
+          fail('Il carico virtuale cita l’asta {0}, che non esiste.', l.member);
+        if (e.type === 'bar')
+          fail('Il carico virtuale su un estremo si assegna a una trave, non alla biella {0}.', l.member);
+        const end = l.end === e.a ? 'I' : l.end === e.b ? 'J' : '';
+        if (!end)
+          fail('L’estremo del carico virtuale sull’asta {0} deve essere uno dei suoi nodi.', l.member);
+        ['fx', 'fy', 'm'].forEach((key, d) => {
+          e[key + end] += values[d];
+        });
+      } else {
+        const n = virtual.nodes.find(v => v.id === l.node);
+        if (!n)
+          fail('Il carico virtuale cita il nodo {0}, che non esiste.', l.node);
+        n.fx += values[0];
+        n.fy += values[1];
+        n.m += values[2];
+      }
+    }
+    // The released structure of the solution: its unknowns are kept to zero.
+    virtual.release = result.release || model.release || '';
+    let unit;
+    try {
+      unit = solve(virtual);
+    } catch (error) {
+      if (/autoequilibrati/.test(error.message))
+        fail('Sul corpo libero lo spostamento assoluto non è definito: usa carichi virtuali autoequilibrati, come una rotazione relativa.');
+      throw error;
+    }
+    const ids = list => list.map(j => list === result.free ? result.descriptors[j].id : unit.descriptors[j].id).join();
+    if (ids(unit.free) !== ids(result.free))
+      fail('Il sistema virtuale non coincide con la struttura rilasciata. Scegli l’incognita iperstatica e riprova.');
+    const u = unit.primary, v = result.final;
+    const terms = result.elements.map((e, k) => {
+      const a = u.fields[k], b = v.fields[k];
+      const bend = integral(a.M, b.M, e.L) / e.ei;
+      const axial = model.axial ? integral(a.N, b.N, e.L) / e.ea : 0;
+      const stretch = integral(a.N, [e.eps], e.L), curvature = integral(a.M, [e.kappa], e.L);
+      let spring = 0;
+      if (e.springI)
+        spring += u.end[k].mi * v.end[k].mi / e.springI;
+      if (e.springJ)
+        spring += u.end[k].mj * v.end[k].mj / e.springJ;
+      return {member: e.key, bend, axial, stretch, curvature, spring, total: bend + axial + stretch + curvature + spring};
+    });
+    const supports = result.descriptors.flatMap((d, j) => {
+      if (d.kind !== 'r' || d.artificial || (!d.stiffness && !d.moved))
+        return [];
+      const spring = d.stiffness ? u.vector[j] * v.vector[j] / d.stiffness : 0, settle = -u.vector[j] * d.moved;
+      return [{label: d.label, node: d.node, d: d.d, stiffness: d.stiffness, moved: d.moved, virtual: u.vector[j], real: v.vector[j],
+               spring, settle, total: spring + settle}];
+    });
+    const value = [...terms, ...supports].reduce((sum, t) => sum + t.total, 0);
+    return {
+      name: request.name || '', loads, kind: forces ? 'translation' : 'rotation', unit: forces ? 'Fb³/EJ' : 'Fb²/EJ',
+      value, terms, supports, virtual: unit, model: virtual
+    };
+  }
+  // Displacements named as on the exam sheets, each with its unit loads: u_C, v_C and φ_C for node C,
+  // φ_AB for the end A of member AB (as W_AB is the couple there) and Δφ_AB for the rotation of that end
+  // relative to its node, across a hinge.
+  function displacementTargets(model) {
+    const list = [];
+    for (const n of model.nodes || []) {
+      const id = n.id;
+      list.push({key: 'n/' + id + '/x', symbol: 'u_' + id, kind: 'u', node: id, loads: [{node: id, fx: 1}]},
+                {key: 'n/' + id + '/y', symbol: 'v_' + id, kind: 'v', node: id, loads: [{node: id, fy: 1}]},
+                {key: 'n/' + id + '/r', symbol: 'φ_' + id, kind: 'φ', node: id, loads: [{node: id, m: 1}]});
+    }
+    for (const e of model.members || []) {
+      if (e.type === 'bar')
+        continue;
+      const member = e.a + '/' + e.b;
+      for (const [at, other, hinge] of [[e.a, e.b, e.hi], [e.b, e.a, e.hj]]) {
+        list.push({key: 'e/' + member + '/' + at, symbol: 'φ_' + at + other, kind: 'end', member, end: at, loads: [{member, end: at, m: 1}]});
+        if (hinge)
+          list.push({key: 'h/' + member + '/' + at, symbol: 'Δφ_' + at + other, kind: 'relative', member, end: at,
+                     loads: [{member, end: at, m: 1}, {node: at, m: -1}]});
+      }
+    }
+    return list;
+  }
   // Forces and couple that each member end receives from its node, in global axes: h, v and w.
   function endActions(r, state) {
     return r.elements.map((e, k) => {
@@ -458,7 +574,7 @@ const Mechanics = (() => {
     const norm = Math.hypot(dx, dy);
     return finite(norm) && norm > 1e-9 ? [dx / norm, dy / norm] : null;
   }
-  return {solve, evaluate, integral, supportAxes, springKeys, settleKeys, supportsOf, restraints, endActions, slideDirection};
+  return {solve, evaluate, integral, supportAxes, springKeys, settleKeys, supportsOf, restraints, endActions, displacement, displacementTargets, slideDirection};
 })();
 if (typeof module !== 'undefined')
   module.exports = Mechanics;

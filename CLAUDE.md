@@ -20,7 +20,7 @@ Ogni errore ha il percorso del campo (`nodes[1].supports[0].type`): correggi que
 
 | File | Ruolo |
 | --- | --- |
-| `src/solver.js` | `Mechanics`: equilibrio, vincoli (`supportsOf`, `restraints`), lavori virtuali |
+| `src/solver.js` | `Mechanics`: equilibrio, vincoli (`supportsOf`, `restraints`), lavori virtuali, spostamenti col PLV (`displacement`, `displacementTargets`) |
 | `src/api.js` | `TrussAPI`: controllo dei campi con percorso, valori predefiniti, risposta JSON |
 | `src/examples.js` | `Models`: temi del menu, `node()` e `beam()`, `renameNode` |
 | `src/app.js` | editor, pannello Modello JSON, `window.TrussSolver` |
