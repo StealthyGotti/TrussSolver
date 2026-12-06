@@ -68,7 +68,8 @@ const Report = (() => {
   function release(d, model) {
     if (d.kind === 'r')
       return tr(['Libera la traslazione orizzontale del nodo {0}.', 'Libera la traslazione verticale del nodo {0}.',
-                 'Libera la rotazione del nodo {0}.'][d.d], model.nodes[d.k].id);
+                 'Libera la rotazione del nodo {0}.', 'Libera la traslazione del nodo {0} normale al piano del carrello.'][d.d],
+                model.nodes[d.k].id);
     const e = model.members[d.k];
     if (d.kind === 'n')
       return e.type === 'bar' ?
@@ -114,20 +115,7 @@ const Report = (() => {
 
   // Forces and couple that each node applies to the two ends of every member, in global axes:
   // H_AB, V_AB and W_AB act on member AB at A.
-  function endActions(r, state) {
-    return r.elements.map((e, k) => {
-      const f = state.fields[k], real = !r.service.includes(state);
-      const at = (poly, x) => Mechanics.evaluate(poly, x);
-      return [0, 1].map(end => {
-        const x = end ? e.L : 0, sign = end ? 1 : -1, load = real ? e.endLoads[end] : [0, 0, 0];
-        const n = at(f.N, x), t = at(f.T, x), m = at(f.M, x);
-        return {
-          member: k, end, from: end ? e.b : e.a, to: end ? e.a : e.b,
-          h: sign * (n * e.c + t * e.s) - load[0], v: sign * (n * e.s - t * e.c) - load[1], w: sign * m - load[2]
-        };
-      });
-    });
-  }
+  const endActions = (r, state) => Mechanics.endActions(r, state);
 
   // N, T and M of one member as functions of x, on the primary structure, on every service
   // structure (per unit of its unknown, written with the symbol X) and on the final one.
@@ -220,7 +208,7 @@ const Report = (() => {
         extra(p.node, tr('molla del vincolo') + ' ' + symbol + '(' + name(p.label.replace('_', '_o')) + '+X' + name(p.label.replace('_', '_x')) + ')/k' + sub,
               blank(p.spring), unknowns.map((_, j) => blankFlex(r.supportX[i][j][n].spring, j)));
       if (p.moved)
-        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ']['HVW'.indexOf(p.label[0])] + sub, known(p.settle), unknowns.map(() => ''));
+        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ', 'w'][p.d] + sub, known(p.settle), unknowns.map(() => ''));
     });
     extra('', tr('totali'), known(r.delta[i]), unknowns.map((_, j) => flex(r.flexibility[i][j], j)));
     extra('', tr('iperstatica') + ' ' + name(X(i) + '=' + d.label), fmt(r.X[i]) + d.unit, unknowns.map(() => ''));

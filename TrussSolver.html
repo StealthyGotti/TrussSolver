@@ -684,6 +684,29 @@ select.language {
   .brand svg { display: none; }
   .brand { font-size: 18px; }
 }
+
+/* Several external supports on one node: one card each. */
+.support-item {
+  border: 1px solid #d5e2dc;
+  border-radius: 6px;
+  padding: 8px 9px 6px;
+  margin: 6px 0;
+  background: #fbfdfb;
+}
+.support-item details { margin-top: 6px; }
+.link-button {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: #964128;
+  font-size: 12px;
+  cursor: pointer;
+}
+.add-support { margin: 4px 0 10px; font-size: 12px; }
+#apply-json { margin-top: 6px; }
+.json-errors { color: #964128; font-size: 12px; }
+.json-errors ul { margin: 6px 0 0; padding-left: 18px; }
+.json-errors code { font: 600 11px var(--mono); }
 </style>
 </head>
 <body>
@@ -802,6 +825,19 @@ const I18n = (() => {
     'Doppio pendolo · scorre in orizzontale': 'Double pendulum · slides horizontally',
     'Doppio pendolo · scorre in verticale': 'Double pendulum · slides vertically',
     'Incastro': 'Fixed support',
+    'Blocco della rotazione · molla rotazionale a terra': 'Rotation lock · rotational spring to the ground',
+    'Carrello su piano inclinato': 'Roller on an inclined plane',
+    'Nodo libero: nessun vincolo esterno.': 'Free node: no external support.',
+    'Vincolo {0}': 'Support {0}',
+    'Piano · Δx': 'Plane · Δx',
+    'Rimuovi vincolo': 'Remove support',
+    '＋ Aggiungi vincolo': '＋ Add support',
+    'k normale al piano [EJ/b³]': 'k normal to the plane [EJ/b³]',
+    'w normale al piano [Fb³/EJ]': 'w normal to the plane [Fb³/EJ]',
+    'Modello JSON': 'JSON model',
+    'Incolla o modifica il modello e premi Applica. Gli assistenti AI possono usare window.TrussSolver: TrussSolver.help() spiega il formato.':
+        'Paste or edit the model and press Apply. AI assistants can use window.TrussSolver: TrussSolver.help() explains the format.',
+    'Applica JSON': 'Apply JSON',
     'Molle e cedimenti del vincolo': 'Support springs and settlements',
     'Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.':
         'Stiffness of the spring between the node and the ground. The value 0 means a rigid support.',
@@ -912,6 +948,19 @@ const I18n = (() => {
         'Releasing this unknown gives a mechanism. Choose another unknown or the automatic choice.',
     'Corpo libero con carichi non autoequilibrati. Verifica risultante e momento dei carichi o aggiungi i vincoli.':
         'Free body with loads that are not self-balanced. Check the resultant and the moment of the loads, or add supports.',
+    'Nel nodo {0} «supports» deve essere un elenco di vincoli.': 'In node {0}, “supports” must be a list of supports.',
+    'Il nodo {0} usa sia «support» sia «supports». Elenca tutti i vincoli in «supports».':
+        'Node {0} uses both “support” and “supports”. List every support in “supports”.',
+    'Nel nodo {0} molle e cedimenti vanno scritti dentro il vincolo a cui appartengono.':
+        'In node {0}, springs and settlements go inside the support they belong to.',
+    'Il nodo {0} ha troppi vincoli: al massimo 6.': 'Node {0} has too many supports: at most 6.',
+    'Il nodo {0} ha un vincolo di tipo sconosciuto.': 'Node {0} has a support of unknown type.',
+    'Il carrello inclinato del nodo {0} richiede la direzione del piano (dx, dy) non nulla.':
+        'The inclined roller of node {0} needs a non-zero plane direction (dx, dy).',
+    'Nel nodo {0} una molla è assegnata a una componente che il vincolo non blocca.':
+        'In node {0}, a spring is given to a component that the support does not restrain.',
+    'Il nodo {0} ha vincoli rigidi ridondanti che bloccano due volte lo stesso spostamento. Elimina un vincolo o rendilo elastico.':
+        'Node {0} has redundant rigid supports that block the same motion twice. Remove one or make it elastic.',
     'Compatibilità singolare. Attiva la deformabilità assiale e verifica le rigidezze.':
         'Singular compatibility. Turn on axial deformability and check the stiffnesses.',
     'Calcolo fuori scala. Controlla unità e valori inseriti.': 'The computation is out of range. Check units and values.',
@@ -997,6 +1046,7 @@ const I18n = (() => {
     'Libera la traslazione orizzontale del nodo {0}.': 'Release the horizontal translation of node {0}.',
     'Libera la traslazione verticale del nodo {0}.': 'Release the vertical translation of node {0}.',
     'Libera la rotazione del nodo {0}.': 'Release the rotation of node {0}.',
+    'Libera la traslazione del nodo {0} normale al piano del carrello.': 'Release the translation of node {0} normal to the plane of the roller.',
     'Rimuovi la biella {0} e sostituiscila con il suo sforzo normale.': 'Remove bar {0} and replace it with its axial force.',
     'Consenti uno scorrimento assiale all’origine dell’asta {0}.': 'Allow an axial sliding at the start of member {0}.',
     'Scollega la molla rotazionale e lascia una cerniera all’estremo {0} dell’asta {1}.':
@@ -1075,17 +1125,118 @@ if (typeof module !== 'undefined')
 const Mechanics = (() => {
   const zeros = n => Array(n).fill(0);
   const finite = value => typeof value === 'number' && Number.isFinite(value);
-  const fail = message => {
-    throw new Error(message);
+  // Messages are Italian templates with {0}, {1} placeholders, translated where they are shown:
+  // the error keeps the template and its values next to the filled message.
+  const fail = (message, ...args) => {
+    const error = new Error(args.length ? message.replace(/\{(\d)\}/g, (_, i) => args[i]) : message);
+    error.template = message;
+    error.args = args;
+    throw error;
   };
-  // Restrained components of each support: 0 = H, 1 = V, 2 = W. A double pendulum (slider)
-  // blocks the rotation and one translation.
-  const supportAxes =
-      {free: [], pin: [0, 1], rollerY: [1], rollerX: [0], sliderY: [1, 2], sliderX: [0, 2], fixed: [0, 1, 2]};
+  // Restrained components of each support: 0 = H, 1 = V, 2 = W, 3 = R, the reaction of a roller on an
+  // inclined plane, normal to the plane. A double pendulum (slider) blocks the rotation and one translation,
+  // a rotation lock only the rotation: with a stiffness it is a rotational spring to the ground.
+  const supportAxes = {
+    free: [], pin: [0, 1], rollerY: [1], rollerX: [0], sliderY: [1, 2], sliderX: [0, 2], fixed: [0, 1, 2],
+    rotation: [2], roller: [3]
+  };
+  // Spring stiffness and imposed displacement of each component of a support item.
+  const springKeys = ['kx', 'ky', 'kr', 'kn'], settleKeys = ['ux', 'uy', 'ur', 'un'];
   // Free relative translation of a member end: along the member, across it or along an inclined plane.
   const slideModes = {'': () => null, axis: (c, s) => [c, s], normal: (c, s) => [-s, c], incl: () => null};
-  const axis = ['H', 'V', 'W'];
-  const unit = ['F', 'F', 'Fb'];
+  const axis = ['H', 'V', 'W', 'R'];
+  const unit = ['F', 'F', 'Fb', 'F'];
+  // Support items of a node. A node holds a list of supports, each with its own springs and settlements:
+  // {supports: [{type: 'pin'}, {type: 'rotation', kr: 3}]}. Files written before the list have one
+  // support name and its springs on the node: {support: 'pin', kx: 2}.
+  function supportsOf(n) {
+    if (Array.isArray(n.supports) && n.supports.length)
+      return n.supports.map(item => typeof item === 'string' ? {type: item} : item);
+    if (!n.support || n.support === 'free')
+      return [];
+    const item = {type: n.support};
+    for (const key of [...springKeys, ...settleKeys])
+      if (n[key] !== undefined)
+        item[key] = n[key];
+    return [item];
+  }
+  // Unit vector of a translational component in global axes, or null for the rotation.
+  function componentDirection(item, d) {
+    if (d === 2)
+      return null;
+    if (d < 2)
+      return d ? [0, 1] : [1, 0];
+    const norm = Math.hypot(item.dx, item.dy);
+    return [-item.dy / norm, item.dx / norm];
+  }
+  // Every reaction of the external supports, with the identifier used to choose it as the unknown:
+  // r/node/component for the first support of a node, r/node/component/index for the others.
+  function restraints(model) {
+    const list = [];
+    for (const [k, n] of (model.nodes || []).entries()) {
+      const items = supportsOf(n), mine = [];
+      items.forEach((item, s) => {
+        for (const d of supportAxes[item.type] || [])
+          mine.push({
+            kind: 'r', k, node: n.id, s, d, type: item.type, dir: componentDirection(item, d),
+            id: 'r/' + n.id + '/' + d + (s ? '/' + s : ''), unit: unit[d],
+            stiffness: item[springKeys[d]] || 0, moved: item[settleKeys[d]] || 0
+          });
+      });
+      // Two supports of a node with the same component letter are told apart by their position in the list.
+      for (const r of mine) {
+        const twin = mine.some(o => o !== r && axis[o.d] === axis[r.d]);
+        r.label = axis[r.d] + '_' + n.id + (twin ? ',' + (r.s + 1) : '');
+      }
+      list.push(...mine);
+    }
+    return list;
+  }
+  function checkSupports(n) {
+    const listed = Array.isArray(n.supports) && n.supports.length > 0;
+    if (n.supports !== undefined && !Array.isArray(n.supports))
+      fail('Nel nodo {0} «supports» deve essere un elenco di vincoli.', n.id);
+    if (listed && n.support !== undefined && n.support !== 'free')
+      fail('Il nodo {0} usa sia «support» sia «supports». Elenca tutti i vincoli in «supports».', n.id);
+    if (listed && [...springKeys, ...settleKeys].some(key => n[key] !== undefined && n[key] !== 0))
+      fail('Nel nodo {0} molle e cedimenti vanno scritti dentro il vincolo a cui appartengono.', n.id);
+    if (!listed && !Object.hasOwn(supportAxes, n.support ?? 'free'))
+      fail('Controlla coordinate, vincoli e carichi nodali.');
+    const items = supportsOf(n);
+    if (items.length > 6)
+      fail('Il nodo {0} ha troppi vincoli: al massimo 6.', n.id);
+    const rigid = [];
+    let locks = 0;
+    for (const item of items) {
+      if (!item || !Object.hasOwn(supportAxes, item.type))
+        fail('Il nodo {0} ha un vincolo di tipo sconosciuto.', n.id);
+      const axes = supportAxes[item.type];
+      if (item.type === 'roller') {
+        const norm = Math.hypot(item.dx, item.dy);
+        if (!finite(item.dx) || !finite(item.dy) || !(norm > 1e-9))
+          fail('Il carrello inclinato del nodo {0} richiede la direzione del piano (dx, dy) non nulla.', n.id);
+      }
+      for (let d = 0; d < 4; d++) {
+        const k = item[springKeys[d]] ?? 0, u = item[settleKeys[d]] ?? 0;
+        if (!finite(k) || k < 0)
+          fail('Le molle dei vincoli richiedono rigidezze positive. Il valore 0 indica un vincolo rigido.');
+        if (!finite(u) || (u && !axes.includes(d)))
+          fail('Un cedimento si assegna solo lungo una componente vincolata del nodo.');
+        if (k && !axes.includes(d))
+          fail('Nel nodo {0} una molla è assegnata a una componente che il vincolo non blocca.', n.id);
+        if (axes.includes(d) && !k) {
+          if (d === 2)
+            locks++;
+          else
+            rigid.push(componentDirection(item, d));
+        }
+      }
+    }
+    // Rigid restraints that block the same motion twice leave a reaction that no deformation can determine.
+    const parallel = rigid.some((a, p) => rigid.some((b, q) => q > p && Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-9));
+    if (locks > 1 || rigid.length > 2 || parallel)
+      fail('Il nodo {0} ha vincoli rigidi ridondanti che bloccano due volte lo stesso spostamento. Elimina un vincolo o rendilo elastico.', n.id);
+  }
   function geometry(model) {
     const {nodes, members} = model;
     if (!Array.isArray(nodes) || !Array.isArray(members) || !members.length)
@@ -1096,13 +1247,9 @@ const Mechanics = (() => {
     for (const [i, n] of nodes.entries()) {
       if (typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,14}$/.test(n.id) || indices.has(n.id))
         fail('Gli identificativi dei nodi devono essere univoci e alfanumerici.');
-      if (![n.x, n.y, n.fx, n.fy, n.m].every(finite) || !Object.hasOwn(supportAxes, n.support))
+      if (![n.x, n.y, n.fx, n.fy, n.m].every(finite))
         fail('Controlla coordinate, vincoli e carichi nodali.');
-      if (![n.kx, n.ky, n.kr].every(k => k === undefined || (finite(k) && k >= 0)))
-        fail('Le molle dei vincoli richiedono rigidezze positive. Il valore 0 indica un vincolo rigido.');
-      const settled = [n.ux, n.uy, n.ur].map(u => u ?? 0);
-      if (!settled.every(finite) || settled.some((u, d) => u && !supportAxes[n.support].includes(d)))
-        fail('Un cedimento si assegna solo lungo una componente vincolata del nodo.');
+      checkSupports(n);
       indices.set(n.id, i);
     }
     const pairs = new Set();
@@ -1263,7 +1410,7 @@ const Mechanics = (() => {
       loads[3 * j] += c * px * L + s * v;
       loads[3 * j + 1] += s * px * L - c * v;
     }
-    const floating = nodes.every(n => n.support === 'free');
+    const supports = restraints(model), floating = !supports.length;
     let gauge;
     if (floating) {
       // Remove only the three rigid-body modes. Artificial reactions must vanish.
@@ -1275,18 +1422,24 @@ const Mechanics = (() => {
       });
       gauge = [[0, 0], [0, 1], [far, Math.abs(nodes[far].x - a.x) > Math.abs(nodes[far].y - a.y) ? 1 : 0]];
     }
-    function reaction(i, d, artificial) {
-      const name = axis[d] + '_' + nodes[i].id;
-      entry(
-          {kind: 'r', k: i, d, id: 'r/' + nodes[i].id + '/' + d, label: name, unit: unit[d], artificial},
-          [[3 * i + d, -1]]);
+    // A reaction acts on its node along the restrained direction, or as a couple.
+    for (const r of supports) {
+      const row = 3 * r.k;
+      entry({...r, artificial: false},
+            r.d === 2 ? [[row + 2, -1]] : [[row, -r.dir[0]], [row + 1, -r.dir[1]]].filter(([, v]) => v));
     }
-    nodes.forEach((n, i) => supportAxes[n.support].forEach(d => reaction(i, d, false)));
     for (const [i, d] of gauge || [])
-      reaction(i, d, true);
-    const requested = model.release || '';
-    if (requested && !descriptors.some(v => v.id === requested && !v.artificial))
+      entry({kind: 'r', k: i, node: nodes[i].id, s: -1, d, dir: d === 2 ? null : d ? [0, 1] : [1, 0],
+             id: 'r/' + nodes[i].id + '/' + d, label: axis[d] + '_' + nodes[i].id, unit: unit[d], artificial: true,
+             stiffness: 0, moved: 0}, [[3 * i + d, -1]]);
+    // The unknown is chosen by its identifier, such as A/E/mi or r/G/1, or by its label, such as W_AE or V_G.
+    const chosen = model.release ?
+        descriptors.find(v => !v.artificial && v.id === model.release) ||
+            descriptors.find(v => !v.artificial && v.label === model.release) :
+        null;
+    if (model.release && !chosen)
       fail('Il rilascio scelto non appartiene più al modello.');
+    const requested = chosen ? chosen.id : '';
     const priority = v => v.artificial ? -1 : v.id === requested ? 3 : v.kind === 'r' ? 2 : 0;
     descriptors.sort((a, b) => priority(a) - priority(b));
     for (const d of descriptors) {
@@ -1361,11 +1514,11 @@ const Mechanics = (() => {
       return descriptors.flatMap((d, j) => {
         if (d.kind !== 'r' || d.artificial)
           return [];
-        const n = nodes[d.k], k = [n.kx, n.ky, n.kr][d.d] || 0, moved = [n.ux, n.uy, n.ur][d.d] || 0;
+        const {stiffness: k, moved} = d;
         if (!k && !moved)
           return [];
         const spring = k ? u.vector[j] * v.vector[j] / k : 0, settle = initial ? -u.vector[j] * moved : 0;
-        return [{label: d.label, node: n.id, stiffness: k, moved, spring, settle, total: spring + settle}];
+        return [{label: d.label, node: d.node, d: d.d, stiffness: k, moved, spring, settle, total: spring + settle}];
       });
     }
     const sum = terms => terms.reduce((s, t) => s + t.total, 0);
@@ -1399,8 +1552,23 @@ const Mechanics = (() => {
       support0,
       supportX,
       X,
-      floating
+      floating,
+      release: requested
     };
+  }
+  // Forces and couple that each member end receives from its node, in global axes: h, v and w.
+  function endActions(r, state) {
+    return r.elements.map((e, k) => {
+      const f = state.fields[k], real = !r.service.includes(state);
+      return [0, 1].map(end => {
+        const x = end ? e.L : 0, sign = end ? 1 : -1, load = real ? e.endLoads[end] : [0, 0, 0];
+        const n = evaluate(f.N, x), t = evaluate(f.T, x), m = evaluate(f.M, x);
+        return {
+          member: k, end, from: end ? e.b : e.a, to: end ? e.a : e.b,
+          h: sign * (n * e.c + t * e.s) - load[0], v: sign * (n * e.s - t * e.c) - load[1], w: sign * m - load[2]
+        };
+      });
+    });
   }
   // World unit vector along which end 0 or 1 of a model member slides, for a member directed along (c, s).
   function slideDirection(member, end, c, s) {
@@ -1413,7 +1581,7 @@ const Mechanics = (() => {
     const norm = Math.hypot(dx, dy);
     return finite(norm) && norm > 1e-9 ? [dx / norm, dy / norm] : null;
   }
-  return {solve, evaluate, integral, supportAxes, slideDirection};
+  return {solve, evaluate, integral, supportAxes, springKeys, settleKeys, supportsOf, restraints, endActions, slideDirection};
 })();
 if (typeof module !== 'undefined')
   module.exports = Mechanics;
@@ -1422,8 +1590,15 @@ if (typeof module !== 'undefined')
 // Models are written in the units of the exam sheets: lengths in b, forces in F,
 // couples in W = Fb, distributed loads in q = F/b and stiffnesses in EJ.
 const Models = (() => {
-  const node = (id, x, y, support = 'free', loads = {}) =>
-      ({id, x, y, support, fx: 0, fy: 0, m: 0, ...loads});
+  // A node with its list of external supports. The fourth argument is one support name ('pin'),
+  // one support with its springs and settlements ({type: 'rollerX', kx: 4}) or a list of them.
+  const node = (id, x, y, supports = [], loads = {}) => ({
+    id, x, y,
+    supports: (Array.isArray(supports) ? supports : [supports])
+        .filter(item => item && item !== 'free')
+        .map(item => typeof item === 'string' ? {type: item} : {...item}),
+    fx: 0, fy: 0, m: 0, ...loads
+  });
   // An a → b member is named ab on the sheets. Its dashed side is on the right of that direction.
   const beam = (a, b, data = {}) => ({
     a,
@@ -1457,9 +1632,12 @@ const Models = (() => {
     for (const e of model.members)
       Object.assign(e, {a: swap(e.a), b: swap(e.b)});
     // Unknowns are named r/node/component for reactions and a/b/kind for member actions.
+    // The second support of a node adds its index: r/node/component/1.
     const parts = (model.release || '').split('/');
-    if (parts.length === 3)
-      model.release = (parts[0] === 'r' ? ['r', swap(parts[1]), parts[2]] : [swap(parts[0]), swap(parts[1]), parts[2]]).join('/');
+    if (parts[0] === 'r' && parts.length >= 3)
+      model.release = ['r', swap(parts[1]), ...parts.slice(2)].join('/');
+    else if (parts.length === 3)
+      model.release = [swap(parts[0]), swap(parts[1]), parts[2]].join('/');
     if (model.section)
       Object.assign(model.section, {from: swap(model.section.from), to: swap(model.section.to), at: swap(model.section.at)});
     return '';
@@ -1532,7 +1710,7 @@ const Models = (() => {
     release: 'B/C/mi',
     nodes: [
       node('A', 0, 3, 'rollerY'), node('B', 4, 0), node('C', 6, 0), node('D', 8, 0, 'sliderY'),
-      node('E', 10, 0, 'rollerX', {kx: 4}), node('F', 6, 5, 'free', {m: -1}), node('G', 8, 5), node('H', 10, 5)
+      node('E', 10, 0, {type: 'rollerX', kx: 4}), node('F', 6, 5, 'free', {m: -1}), node('G', 8, 5), node('H', 10, 5)
     ],
     members: [
       beam('A', 'B', {kappa: -1, fxI: 1}), beam('B', 'C'), beam('C', 'D'), beam('D', 'E', {hj: true}),
@@ -1550,7 +1728,7 @@ const Models = (() => {
     nodes: [
       node('A', 0, 1, 'free', {fy: 2}), node('B', 2, 1), node('C', 2, 2), node('D', 4, 2), node('E', 6, 2),
       node('F', 4, 1), node('G', 2, 0, 'rollerY'), node('H', 4, 0, 'rollerX', {m: 1}),
-      node('I', 6, 1, 'pin', {uy: 3})
+      node('I', 6, 1, {type: 'pin', uy: 3})
     ],
     members: [
       beam('A', 'B'), beam('B', 'C', {qx: 5, hi: true}), beam('C', 'D'), beam('D', 'E'),
@@ -1715,6 +1893,8 @@ const NumericDisplay = (() => {
     get locale() { return locale; }
   };
 })();
+if (typeof module !== 'undefined')
+  module.exports = NumericDisplay;
 
 </script><script>
 const Draft = (() => {
@@ -1778,6 +1958,10 @@ const Draft = (() => {
     if (axes.includes(2) && axes.length === 2)
       // Doppio pendolo: blocks the rotation and the translation towards the ground.
       return turned + line(0, 0, 0, 7, green, 2.4) + plate(7, 10) + plate(13, 13) + hatch(14.5, 13) + '</g>';
+    if (axes.includes(2) && spring)
+      // Rotational spring to the ground: a spiral around the node anchored to a small plate.
+      return turned + path('M 0 0 C 7 0 7 7 0 7 C -10 7 -10 -6 0 -7 C 13 -7 13 12 0 13 L 0 17', green, 'none', 1.3) +
+          plate(17, 9) + hatch(18.5, 9) + '</g>';
     if (axes.includes(2))
       return label(x + ox * 24, y + oy * 24 + 4, 'W', green, 11);
     if (axes.length === 2)
@@ -1921,7 +2105,7 @@ const Draft = (() => {
     const caption = (value, symbol) => (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
     // A node is drawn as one hinge when at most one of its member ends transmits a couple.
     const centralHinges = new Set(model.nodes.filter(n => {
-      if(n.m || Mechanics.supportAxes[n.support].includes(2)) return false;
+      if(n.m || Mechanics.supportsOf(n).some(item => Mechanics.supportAxes[item.type].includes(2))) return false;
       const ends=model.members.flatMap(e=>[[e,e.a,e.hi,e.slideI,e.springI],[e,e.b,e.hj,e.slideJ,e.springJ]]
         .filter(end=>end[1]===n.id));
       if (ends.length<2 || ends.some(end=>end[3] || end[4])) return false;
@@ -2067,26 +2251,39 @@ const Draft = (() => {
     });
     model.nodes.forEach((n, i) => {
       const [x, y] = at(n.id), chosen = selected === 'n' + i || first === n.id;
-      const axes = Mechanics.supportAxes[n.support].filter(
-          d => !rel.some(a => a.kind === 'r' && a.k === i && a.d === d));
-      if (editable && axes.length) {
+      // Each support of the node gets its own side, away from the members and from the other supports.
+      const used = [];
+      Mechanics.supportsOf(n).forEach((item, si) => {
+        const axes = (Mechanics.supportAxes[item.type] || []).filter(
+            d => !rel.some(a => a.kind === 'r' && a.k === i && a.s === si && a.d === d));
+        if (!editable || !axes.length) return;
         // Preference on ties: ground below, wall on the left, wall on the right, ceiling.
         const sides = [[0, 1], [-1, 0], [1, 0], [0, -1]];
-        const free = axes.length === 3 || (axes.length === 2 && !axes.includes(2)) ? sides :
-            sides.filter(d => (axes.includes(0) && !axes.includes(1)) === (d[0] !== 0));
-        const [ox, oy] = outward(n.id, [x, y], free);
-        symbols += support(x, y, axes, ox, oy, centralHinges.has(n.id), axes.some(d => [n.kx, n.ky, n.kr][d]));
+        let free;
+        if (item.type === 'roller') {
+          // The plate of an inclined roller lies along its plane: the ground is on either side of the normal.
+          const norm = Math.hypot(item.dx, item.dy), nx = -item.dy / norm, ny = -item.dx / norm;
+          free = [[nx, ny], [-nx, -ny]];
+        } else
+          free = axes.length === 3 || (axes.length === 2 && !axes.includes(2)) || (axes.length === 1 && axes[0] === 2) ? sides :
+              sides.filter(d => (axes.includes(0) && !axes.includes(1)) === (d[0] !== 0));
+        const open = free.filter(d => !used.some(u => u[0] * d[0] + u[1] * d[1] > .9));
+        const [ox, oy] = outward(n.id, [x, y], open.length ? open : free);
+        used.push([ox, oy]);
+        const springs = axes.some(d => item[Mechanics.springKeys[d]]);
+        symbols += support(x, y, axes, ox, oy, centralHinges.has(n.id), springs);
         // Imposed settlement: a short arrow beyond the support, captioned in multiples of δ = Fb³/EJ.
-        [[n.ux, 1, 0], [n.uy, 0, -1]].forEach(([moved, ax, ay]) => {
+        const normal = item.type === 'roller' ? Mechanics.restraints({nodes: [{id: n.id, supports: [item]}]})[0].dir : [0, 0];
+        [[item.ux, 1, 0], [item.uy, 0, -1], [item.un, normal[0], -normal[1]]].forEach(([moved, ax, ay]) => {
           if (!moved) return;
           const sign = Math.sign(moved), cx = x + ox * 44 + Math.abs(ay) * 12 * (ox ? 0 : 1), cy = y + oy * 44;
-          symbols += line(cx - Math.abs(ay) * 9, cy - Math.abs(ax) * 9, cx + Math.abs(ay) * 9, cy + Math.abs(ax) * 9, green, 1) +
+          symbols += line(cx - ay * 9, cy + ax * 9, cx + ay * 9, cy - ax * 9, green, 1) +
               arrow(cx - ax * sign * 9, cy - ay * sign * 9, cx + ax * sign * 9, cy + ay * sign * 9, green, 1.4) +
               label(cx + ox * 16 + (ox ? 0 : 14), cy + oy * 10 + 4, caption(moved, 'δ'), green, 11);
         });
-        if (n.ur)
-          symbols += label(x + ox * 44, y + oy * 44 + 4, caption(n.ur, 'φ'), green, 11);
-      }
+        if (item.ur)
+          symbols += label(x + ox * 44, y + oy * 44 + 4, caption(item.ur, 'φ'), green, 11);
+      });
       if (showLoads && realLoads) {
         symbols += pointLoad(x, y, n.fx, 0, caption(n.fx, 'F'), (x-w/2)*n.fx>0) +
             pointLoad(x, y, 0, n.fy, caption(n.fy, 'F'));
@@ -2095,8 +2292,7 @@ const Draft = (() => {
       }
       for (const d of shown) {
         if (d.kind !== 'r' || d.k !== i) continue;
-        symbols += d.d === 2 ? couple(x, y, 1, unknownName(d)) :
-            pointLoad(x, y, d.d === 0 ? 1 : 0, d.d === 1 ? 1 : 0, unknownName(d), true);
+        symbols += d.d === 2 ? couple(x, y, 1, unknownName(d)) : pointLoad(x, y, d.dir[0], d.dir[1], unknownName(d), true);
       }
       if (!editable) return;
       if (chosen)
@@ -2415,7 +2611,8 @@ const Report = (() => {
   function release(d, model) {
     if (d.kind === 'r')
       return tr(['Libera la traslazione orizzontale del nodo {0}.', 'Libera la traslazione verticale del nodo {0}.',
-                 'Libera la rotazione del nodo {0}.'][d.d], model.nodes[d.k].id);
+                 'Libera la rotazione del nodo {0}.', 'Libera la traslazione del nodo {0} normale al piano del carrello.'][d.d],
+                model.nodes[d.k].id);
     const e = model.members[d.k];
     if (d.kind === 'n')
       return e.type === 'bar' ?
@@ -2461,20 +2658,7 @@ const Report = (() => {
 
   // Forces and couple that each node applies to the two ends of every member, in global axes:
   // H_AB, V_AB and W_AB act on member AB at A.
-  function endActions(r, state) {
-    return r.elements.map((e, k) => {
-      const f = state.fields[k], real = !r.service.includes(state);
-      const at = (poly, x) => Mechanics.evaluate(poly, x);
-      return [0, 1].map(end => {
-        const x = end ? e.L : 0, sign = end ? 1 : -1, load = real ? e.endLoads[end] : [0, 0, 0];
-        const n = at(f.N, x), t = at(f.T, x), m = at(f.M, x);
-        return {
-          member: k, end, from: end ? e.b : e.a, to: end ? e.a : e.b,
-          h: sign * (n * e.c + t * e.s) - load[0], v: sign * (n * e.s - t * e.c) - load[1], w: sign * m - load[2]
-        };
-      });
-    });
-  }
+  const endActions = (r, state) => Mechanics.endActions(r, state);
 
   // N, T and M of one member as functions of x, on the primary structure, on every service
   // structure (per unit of its unknown, written with the symbol X) and on the final one.
@@ -2567,7 +2751,7 @@ const Report = (() => {
         extra(p.node, tr('molla del vincolo') + ' ' + symbol + '(' + name(p.label.replace('_', '_o')) + '+X' + name(p.label.replace('_', '_x')) + ')/k' + sub,
               blank(p.spring), unknowns.map((_, j) => blankFlex(r.supportX[i][j][n].spring, j)));
       if (p.moved)
-        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ']['HVW'.indexOf(p.label[0])] + sub, known(p.settle), unknowns.map(() => ''));
+        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ', 'w'][p.d] + sub, known(p.settle), unknowns.map(() => ''));
     });
     extra('', tr('totali'), known(r.delta[i]), unknowns.map((_, j) => flex(r.flexibility[i][j], j)));
     extra('', tr('iperstatica') + ' ' + name(X(i) + '=' + d.label), fmt(r.X[i]) + d.unit, unknowns.map(() => ''));
@@ -2834,6 +3018,483 @@ const BoardNavigation = (() => {
 if (typeof module !== 'undefined') module.exports = BoardNavigation;
 
 </script><script>
+/* Programmatic access for scripts and AI agents: one JSON model in, one JSON answer out.
+ * normalize() checks every field and fills the defaults, solve() also runs the force method and
+ * returns plain numbers. Errors carry the path of the field, such as nodes[2].supports[0].type.
+ * The same functions run in the browser (window.TrussAPI, and window.TrussSolver for the live editor)
+ * and in Node.js (require('./src/api'), or node scripts/solve.cjs model.json). */
+const TrussAPI = (() => {
+  const need = (name, file) => {
+    if (typeof globalThis[name] !== 'undefined')
+      return globalThis[name];
+    return typeof require === 'function' ? require(file) : null;
+  };
+  /* eslint-disable no-undef */
+  const M = typeof Mechanics !== 'undefined' ? Mechanics : need('Mechanics', './solver');
+  const Library = typeof Models !== 'undefined' ? Models : need('Models', './examples');
+  const Numbers = typeof NumericDisplay !== 'undefined' ? NumericDisplay : need('NumericDisplay', './numbers');
+  const Section = typeof CrossSection !== 'undefined' ? CrossSection : need('CrossSection', './section');
+  const Words = typeof I18n !== 'undefined' ? I18n : need('I18n', './i18n');
+  /* eslint-enable no-undef */
+  const VERSION = 3;
+
+  // Field tables: type, default and meaning. They drive the checks and the reference text of help().
+  const SUPPORT_TYPES = {
+    pin: 'cerniera a terra: H, V',
+    rollerY: 'carrello, reazione verticale: V',
+    rollerX: 'carrello, reazione orizzontale: H',
+    sliderY: 'doppio pendolo che scorre in orizzontale: V, W',
+    sliderX: 'doppio pendolo che scorre in verticale: H, W',
+    fixed: 'incastro: H, V, W',
+    rotation: 'blocco della sola rotazione: W. Con kr è una molla rotazionale a terra',
+    roller: 'carrello su piano inclinato: R normale al piano. Richiede dx, dy, direzione del piano'
+  };
+  const fields = {
+    model: {
+      title: ['string', 'Struttura', 'nome del modello'],
+      nodes: ['list', undefined, 'nodi, obbligatorio'],
+      members: ['list', undefined, 'aste, obbligatorio'],
+      axial: ['boolean', false, 'includi la deformabilità assiale nei lavori virtuali'],
+      release: ['string', '', 'incognita iperstatica: id (A/E/mi, r/G/1) o etichetta (W_AE, V_G). "" = automatica'],
+      grid: ['number', 0.5, 'passo della griglia dell’editor [b]'],
+      ref: ['object', undefined, '{b: mm, F: N} valori di riferimento per la sezione'],
+      section: ['object', undefined, '{from, to, at, cut, profile: [[y, larghezza], ...]} verifica della sezione in mm'],
+      note: ['string', undefined, 'nota mostrata nell’editor']
+    },
+    node: {
+      id: ['string', undefined, 'nome del nodo: 1-14 lettere, cifre, _ o -'],
+      x: ['number', undefined, 'coordinata [b], verso destra'],
+      y: ['number', undefined, 'coordinata [b], verso l’alto'],
+      fx: ['number', 0, 'forza H [F], positiva verso destra'],
+      fy: ['number', 0, 'forza V [F], positiva verso l’alto'],
+      m: ['number', 0, 'coppia W [Fb], positiva antioraria'],
+      supports: ['list', [], 'vincoli esterni del nodo, anche più di uno: ["pin"] o [{type: "pin"}, {type: "rotation", kr: 3}]']
+    },
+    support: {
+      type: ['string', undefined, 'uno fra ' + Object.keys(SUPPORT_TYPES).join(', ')],
+      dx: ['number', undefined, 'solo roller: componente x della direzione del piano'],
+      dy: ['number', undefined, 'solo roller: componente y della direzione del piano'],
+      kx: ['number', 0, 'molla su H [EJ/b³], 0 = rigido'],
+      ky: ['number', 0, 'molla su V [EJ/b³], 0 = rigido'],
+      kr: ['number', 0, 'molla su W [EJ/b], 0 = rigido'],
+      kn: ['number', 0, 'molla su R del roller [EJ/b³], 0 = rigido'],
+      ux: ['number', 0, 'cedimento orizzontale imposto [Fb³/EJ], positivo a destra'],
+      uy: ['number', 0, 'cedimento verticale imposto [Fb³/EJ], positivo in alto'],
+      ur: ['number', 0, 'rotazione imposta [Fb²/EJ], positiva antioraria'],
+      un: ['number', 0, 'cedimento lungo la normale del roller [Fb³/EJ]']
+    },
+    member: {
+      a: ['string', undefined, 'nodo iniziale: l’asta CA va da C ad A'],
+      b: ['string', undefined, 'nodo finale'],
+      type: ['string', 'beam', '"beam" (trave) o "bar" (biella, solo sforzo normale)'],
+      fiberSide: ['string', 'right', 'lato tratteggiato, teso per M > 0, percorrendo a → b: "right" o "left"'],
+      hi: ['boolean', false, 'cerniera all’estremo a'],
+      hj: ['boolean', false, 'cerniera all’estremo b'],
+      slideI: ['string', '', 'scorrimento all’estremo a: "" nessuno, "axis" lungo l’asta, "normal" di traverso, "incl" piano inclinato'],
+      slideJ: ['string', '', 'scorrimento all’estremo b, come slideI'],
+      slideIdx: ['number', undefined, 'con slideI "incl": direzione x del piano'],
+      slideIdy: ['number', undefined, 'con slideI "incl": direzione y del piano'],
+      slideJdx: ['number', undefined, 'con slideJ "incl": direzione x del piano'],
+      slideJdy: ['number', undefined, 'con slideJ "incl": direzione y del piano'],
+      springI: ['number', 0, 'molla rotazionale fra asta e nodo in a [EJ/b]'],
+      springJ: ['number', 0, 'molla rotazionale fra asta e nodo in b [EJ/b]'],
+      ei: ['number', 1, 'rigidezza flessionale [EJ]'],
+      ea: ['number', 1000, 'rigidezza assiale [EJ/b²]'],
+      qx: ['number', 0, 'carico uniforme lungo x globale [F/b]'],
+      qy: ['number', 0, 'carico uniforme lungo y globale [F/b], -1 verso il basso'],
+      eps: ['number', 0, 'deformazione assiale impressa ε [Fb²/EJ]'],
+      kappa: ['number', 0, 'curvatura impressa θ [Fb/EJ]'],
+      fxI: ['number', 0, 'forza H sull’estremo a, dal lato dell’asta [F]'],
+      fyI: ['number', 0, 'forza V sull’estremo a, dal lato dell’asta [F]'],
+      mI: ['number', 0, 'coppia W sull’estremo a, dal lato dell’asta [Fb]'],
+      fxJ: ['number', 0, 'forza H sull’estremo b, dal lato dell’asta [F]'],
+      fyJ: ['number', 0, 'forza V sull’estremo b, dal lato dell’asta [F]'],
+      mJ: ['number', 0, 'coppia W sull’estremo b, dal lato dell’asta [Fb]']
+    }
+  };
+  // Fields without a default that every node, support and member must give.
+  const required = new Set(['id', 'x', 'y', 'type', 'a', 'b']);
+  // Names an agent may guess for a field that has another name here.
+  const hints = {
+    hinge: 'Use hi: true for a hinge at end a, hj: true at end b.',
+    hinges: 'Use hi: true for a hinge at end a, hj: true at end b.',
+    from: 'Use a (first node) and b (second node).', to: 'Use a (first node) and b (second node).',
+    start: 'Use a (first node) and b (second node).', end: 'Use a (first node) and b (second node).',
+    i: 'Use a (first node) and b (second node).', j: 'Use a (first node) and b (second node).',
+    ej: 'Use ei for the bending stiffness EJ.', q: 'Use qy (along global y, -1 downwards) or qx.',
+    name: 'Nodes are named with id.', label: 'Nodes are named with id.',
+    constraints: 'Use supports: ["pin", {type: "rotation", kr: 3}].', restraints: 'Use supports: ["pin"].',
+    vincoli: 'Use supports: ["pin"].', loads: 'Use fx, fy and m on the node, qx and qy on members.'
+  };
+  // Fields of files written before nodes held a list of supports.
+  const legacyNode = ['support', 'kx', 'ky', 'kr', 'ux', 'uy', 'ur'];
+  const enums = {
+    member: {type: ['beam', 'bar'], fiberSide: ['right', 'left'], slideI: ['', 'axis', 'normal', 'incl'], slideJ: ['', 'axis', 'normal', 'incl']}
+  };
+
+  function distance(a, b) {
+    const d = Array.from({length: b.length + 1}, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      let previous = d[0];
+      d[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const keep = d[j];
+        d[j] = Math.min(d[j] + 1, d[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+        previous = keep;
+      }
+    }
+    return d[b.length];
+  }
+  const suggest = (word, words) => {
+    const lower = String(word).toLowerCase();
+    const best = words.map(w => [w, w.toLowerCase() === lower ? 0 : distance(lower, w.toLowerCase())]).sort((p, q) => p[1] - q[1])[0];
+    return best && best[1] <= 2 ? ` Did you mean "${best[0]}"?` : '';
+  };
+  // Numbers may also be written as on the sheets: "3/2", "-1,5".
+  function number(value) {
+    if (typeof value === 'number')
+      return value;
+    if (typeof value === 'string' && Numbers)
+      return Numbers.parse(value);
+    return NaN;
+  }
+
+  // Checks a model and returns it with every default filled in, ready for the solver and the editor.
+  // Accepts a model or a saved file {version, model}. Never throws.
+  function normalize(input) {
+    const errors = [], warnings = [];
+    const error = (path, message) => errors.push({path, message});
+    let source = input;
+    if (typeof source === 'string') {
+      try {
+        source = JSON.parse(source);
+      } catch (e) {
+        error('', 'Not valid JSON: ' + e.message);
+        return {ok: false, errors, warnings, model: null};
+      }
+    }
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      error('', 'Expected a model object {nodes: [...], members: [...]} or a saved file {version, model}.');
+      return {ok: false, errors, warnings, model: null};
+    }
+    let version = VERSION;
+    if (source.model && typeof source.model === 'object' && !Array.isArray(source.nodes)) {
+      version = source.version;
+      if (![1, 2, 3].includes(version))
+        error('version', 'Unknown file version ' + JSON.stringify(version) + '. Supported: 1, 2, 3.');
+      source = source.model;
+    }
+    // Copies the known fields of one object, with type checks and defaults, and reports the others.
+    function read(object, table, path, extra = []) {
+      const out = {};
+      if (!object || typeof object !== 'object' || Array.isArray(object)) {
+        error(path, 'Expected an object.');
+        return null;
+      }
+      for (const key of Object.keys(object))
+        if (!Object.hasOwn(table, key) && !extra.includes(key))
+          error(path + '.' + key, `Unknown field "${key}".` +
+                (Object.hasOwn(hints, key.toLowerCase()) ? ' ' + hints[key.toLowerCase()] : suggest(key, Object.keys(table))) +
+                ' Allowed: ' + Object.keys(table).join(', ') + '.');
+      for (const [key, [type, fallback]] of Object.entries(table)) {
+        let value = object[key];
+        const where = path ? path + '.' + key : key;
+        if (value === undefined || value === null) {
+          if (fallback === undefined && required.has(key))
+            error(where, 'Required.');
+          if (fallback !== undefined)
+            out[key] = Array.isArray(fallback) ? [] : fallback;
+          continue;
+        }
+        if (type === 'number') {
+          value = number(value);
+          if (!Number.isFinite(value)) {
+            error(where, 'Expected a number, such as 2, -1.5 or "3/2"; got ' + JSON.stringify(object[key]) + '.');
+            continue;
+          }
+        } else if (type === 'boolean' && typeof value !== 'boolean') {
+          error(where, 'Expected true or false; got ' + JSON.stringify(value) + '.');
+          continue;
+        } else if (type === 'string' && typeof value !== 'string') {
+          error(where, 'Expected a string; got ' + JSON.stringify(value) + '.');
+          continue;
+        } else if (type === 'list' && !Array.isArray(value)) {
+          error(where, 'Expected a list [...].');
+          continue;
+        } else if (type === 'object' && (typeof value !== 'object' || Array.isArray(value))) {
+          error(where, 'Expected an object.');
+          continue;
+        }
+        out[key] = value;
+      }
+      return out;
+    }
+
+    const model = read(source, fields.model, '', ['exercise']);
+    if (!model)
+      return {ok: false, errors, warnings, model: null};
+    if (version === 1) {
+      // Version 1 files were written in kN and m: read them with F = 1 kN, b = 1 m and EJ = 1 kN·m².
+      model.ref = {b: 1000, F: 1000};
+    }
+    if (!Array.isArray(model.nodes))
+      error('nodes', 'Required: a list of nodes [{id, x, y}, ...].');
+    if (!Array.isArray(model.members))
+      error('members', 'Required: a list of members [{a, b}, ...].');
+    if (errors.length)
+      return {ok: false, errors, warnings, model: null};
+    if (model.nodes.length > 120 || model.members.length > 200)
+      error('', 'At most 120 nodes and 200 members.');
+
+    const ids = new Map();
+    model.nodes = model.nodes.map((raw, i) => {
+      const path = `nodes[${i}]`, n = read(raw, fields.node, path, legacyNode);
+      if (!n)
+        return null;
+      if (typeof n.id === 'string') {
+        if (!/^[A-Za-z0-9_-]{1,14}$/.test(n.id))
+          error(path + '.id', `Node name "${n.id}" must have 1-14 letters, digits, _ or -.`);
+        else if (ids.has(n.id))
+          error(path + '.id', `Node "${n.id}" already defined at nodes[${ids.get(n.id)}].`);
+        else
+          ids.set(n.id, i);
+      }
+      // Files before version 3: one support name and its springs on the node.
+      const legacy = legacyNode.filter(key => raw[key] !== undefined);
+      if (legacy.length) {
+        if (raw.supports !== undefined && raw.supports.length && raw.support !== undefined && raw.support !== 'free')
+          error(path, 'Use only "supports" (a list). "support" is the old single-support field.');
+        else if (raw.supports !== undefined && raw.supports.length)
+          error(path + '.' + legacy[0], `"${legacy[0]}" belongs inside one item of "supports", e.g. supports: [{type: "rollerY", ky: 2}].`);
+        else {
+          const type = raw.support ?? 'free';
+          if (!Object.hasOwn(M.supportAxes, type))
+            error(path + '.support', `Unknown support "${type}".` + suggest(type, Object.keys(SUPPORT_TYPES)));
+          else if (type !== 'free') {
+            const item = {type};
+            M.supportAxes[type].forEach(d => {
+              for (const key of [M.springKeys[d], M.settleKeys[d]])
+                if (raw[key] !== undefined && raw[key] !== 0)
+                  item[key] = raw[key];
+            });
+            n.supports = [item];
+          }
+        }
+      }
+      n.supports = (n.supports || []).map((rawItem, s) => {
+        const where = `${path}.supports[${s}]`;
+        if (typeof rawItem === 'string')
+          rawItem = {type: rawItem};
+        const item = read(rawItem, fields.support, where);
+        if (!item)
+          return null;
+        if (item.type === 'free')
+          return null;
+        if (typeof item.type === 'string' && !Object.hasOwn(SUPPORT_TYPES, item.type)) {
+          error(where + '.type', `Unknown support type "${item.type}".` + suggest(item.type, Object.keys(SUPPORT_TYPES)) +
+                ' Allowed: ' + Object.keys(SUPPORT_TYPES).join(', ') + '.');
+          return item;
+        }
+        const axes = M.supportAxes[item.type] || [];
+        if (item.type === 'roller') {
+          if (!Number.isFinite(item.dx) || !Number.isFinite(item.dy) || Math.hypot(item.dx, item.dy) < 1e-9)
+            error(where, 'A "roller" needs the plane direction dx, dy, not both zero: {type: "roller", dx: 1, dy: 1}.');
+        } else if (item.dx !== undefined || item.dy !== undefined)
+          error(where, `dx, dy are only for type "roller" (inclined plane); "${item.type}" has fixed directions.`);
+        for (let d = 0; d < 4; d++) {
+          for (const key of [M.springKeys[d], M.settleKeys[d]]) {
+            if (!item[key])
+              continue;
+            if (!axes.includes(d))
+              error(where + '.' + key, `"${key}" acts on a component that "${item.type}" does not restrain (it restrains ${axes.map(a => 'HVWR'[a]).join(', ')}).`);
+            else if (key === M.springKeys[d] && item[key] < 0)
+              error(where + '.' + key, 'Spring stiffness must be positive; 0 means rigid.');
+          }
+        }
+        // Defaults are left out: a support reads {type: "pin"} unless it has springs or settlements.
+        for (const key of Object.keys(item))
+          if (item[key] === 0 && key !== 'dx' && key !== 'dy')
+            delete item[key];
+        return item;
+      }).filter(Boolean);
+      return n;
+    });
+    const pairs = new Map();
+    model.members = model.members.map((raw, k) => {
+      const path = `members[${k}]`, e = read(raw, fields.member, path);
+      if (!e)
+        return null;
+      for (const end of ['a', 'b'])
+        if (typeof e[end] === 'string' && !ids.has(e[end]))
+          error(path + '.' + end, `Node "${e[end]}" does not exist.` + suggest(e[end], [...ids.keys()]));
+      if (e.a === e.b && e.a !== undefined)
+        error(path, 'A member needs two different nodes.');
+      if (ids.has(e.a) && ids.has(e.b) && e.a !== e.b) {
+        const key = [e.a, e.b].sort().join('/');
+        if (pairs.has(key))
+          error(path, `Nodes ${e.a} and ${e.b} are already joined by members[${pairs.get(key)}].`);
+        pairs.set(key, k);
+        const p = model.nodes[ids.get(e.a)], q = model.nodes[ids.get(e.b)];
+        if (p && q && Math.hypot(q.x - p.x, q.y - p.y) < 1e-8)
+          error(path, `Nodes ${e.a} and ${e.b} have the same coordinates.`);
+      }
+      for (const [key, allowed] of Object.entries(enums.member))
+        if (typeof e[key] === 'string' && !allowed.includes(e[key]))
+          error(path + '.' + key, `Must be one of ${allowed.map(v => JSON.stringify(v)).join(', ')}; got ${JSON.stringify(e[key])}.`);
+      if (e.ei <= 0 || e.ea <= 0)
+        error(path, 'ei and ea must be positive.');
+      for (const end of ['I', 'J']) {
+        const mode = e['slide' + end], at = end === 'I' ? 'a' : 'b';
+        if (mode === 'incl' && !(Number.isFinite(e['slide' + end + 'dx']) && Number.isFinite(e['slide' + end + 'dy']) &&
+            Math.hypot(e['slide' + end + 'dx'], e['slide' + end + 'dy']) > 1e-9))
+          error(path, `slide${end} "incl" needs slide${end}dx and slide${end}dy, the direction of the plane at end ${at}.`);
+        if (e['spring' + end] < 0)
+          error(path + '.spring' + end, 'Spring stiffness must be positive; 0 means rigid.');
+        if (e['spring' + end] > 0 && e['h' + end.toLowerCase()])
+          error(path + '.spring' + end, `End ${at} has a hinge (h${end.toLowerCase()}: true): a rotational spring needs a continuous end.`);
+      }
+      if (e.type === 'bar') {
+        const extras = ['qx', 'qy', 'kappa', 'fxI', 'fyI', 'mI', 'fxJ', 'fyJ', 'mJ', 'springI', 'springJ'].filter(key => e[key]);
+        if (extras.length)
+          error(path, `A "bar" carries only its axial force: remove ${extras.join(', ')} or use type "beam".`);
+        if (e.hi || e.hj || e.slideI || e.slideJ)
+          error(path, 'A "bar" is already hinged at both ends: hi, hj, slideI and slideJ are for beams.');
+      }
+      return e;
+    });
+    if (model.section !== undefined) {
+      const s = model.section;
+      if (!(s && ['from', 'to', 'at'].every(key => typeof s[key] === 'string') && Number.isFinite(s.cut) && Section && Section.valid(s.profile)))
+        error('section', 'Expected {from, to, at, cut, profile: [[y, width], ...]} with increasing y in mm.');
+      if (!model.ref)
+        model.ref = {b: 1000, F: 1000};
+    }
+    if (model.ref !== undefined && !(model.ref && [model.ref.b, model.ref.F].every(v => Number.isFinite(v) && v > 0)))
+      error('ref', 'Expected {b, F} with positive values in mm and N.');
+    if (!(model.grid > 0))
+      error('grid', 'Expected a positive grid step.');
+    if (!errors.length && !model.members.length)
+      error('members', 'Draw at least one member between two nodes.');
+    if (!errors.length) {
+      const connected = new Set([model.nodes[0]?.id]);
+      for (let pass = 0; pass < model.nodes.length; pass++)
+        for (const e of model.members)
+          if (connected.has(e.a) || connected.has(e.b)) {
+            connected.add(e.a);
+            connected.add(e.b);
+          }
+      const loose = model.nodes.filter(n => !connected.has(n.id)).map(n => n.id);
+      if (loose.length)
+        error('nodes', `Nodes not connected to the rest of the structure: ${loose.join(', ')}.`);
+    }
+    return errors.length ? {ok: false, errors, warnings, model: null} : {ok: true, errors, warnings, model};
+  }
+
+  const clean = v => Math.abs(v) < 1e-12 ? 0 : Number(v.toPrecision(12));
+  const text = v => Numbers ? Numbers.fraction(v) : String(clean(v));
+  const exact = v => ({value: clean(v), text: text(v)});
+  // A solver error as {path, message, it, en}: the Italian template filled in, and its English translation.
+  function solverError(err) {
+    const template = err.template || err.message, args = err.args || [];
+    let en = '';
+    if (Words && Object.hasOwn(Words.entries, template))
+      en = Words.entries[template].replace(/\{(\d)\}/g, (_, i) => args[i]);
+    return {path: '', message: en || err.message, it: err.message};
+  }
+
+  // Solves a model and returns plain JSON: the unknowns, the reactions, and N, T, M of every member.
+  // Never throws: {ok: false, errors} lists what to fix.
+  function solve(input) {
+    const checked = normalize(input);
+    if (!checked.ok)
+      return checked;
+    const model = checked.model;
+    let r;
+    try {
+      r = M.solve(model);
+    } catch (err) {
+      return {ok: false, errors: [solverError(err)], warnings: checked.warnings, model};
+    }
+    if (Numbers)
+      Numbers.learn(model);
+    const value = j => exact(r.final.vector[j]);
+    const unknowns = r.free.map((j, i) => {
+      const d = r.descriptors[j];
+      return {symbol: r.free.length > 1 ? 'X' + (i + 1) : 'X', id: d.id, label: d.label, unit: d.unit, ...value(j)};
+    });
+    const reactions = r.descriptors.flatMap((d, j) => d.kind !== 'r' || d.artificial ? [] : [{
+      id: d.id, label: d.label, node: d.node, support: d.s, type: d.type, component: 'HVWR'[d.d], unit: d.unit,
+      ...(d.d === 3 ? {direction: d.dir.map(clean)} : {}), ...value(j)
+    }]);
+    const ends = M.endActions(r, r.final);
+    const members = r.elements.map((e, k) => {
+      const f = r.final.fields[k], flip = model.members[k].fiberSide === 'left' ? -1 : 1;
+      const poly = {N: f.N.map(clean), T: f.T.map(clean), M: f.M.map(c => clean(flip * c))};
+      const at = (p, x) => exact(M.evaluate(p, x));
+      const out = {
+        name: e.a + e.b, a: e.a, b: e.b, type: e.type, length: clean(e.L),
+        N: {[e.a]: at(poly.N, 0), [e.b]: at(poly.N, e.L)},
+        T: {[e.a]: at(poly.T, 0), [e.b]: at(poly.T, e.L)},
+        M: {[e.a]: at(poly.M, 0), [e.b]: at(poly.M, e.L)},
+        polynomials: poly,
+        endForces: Object.fromEntries(ends[k].map(a => [a.from, {H: exact(a.h), V: exact(a.v), W: exact(a.w)}]))
+      };
+      // Interior extreme of a parabolic moment.
+      if (poly.M[2]) {
+        const x = -poly.M[1] / (2 * poly.M[2]);
+        if (x > 1e-9 && x < e.L - 1e-9)
+          out.M.extreme = {x: clean(x), ...at(poly.M, x)};
+      }
+      return out;
+    });
+    const result = {
+      degree: r.free.length,
+      kind: r.free.length ? 'iperstatica' : 'isostatica',
+      release: r.free.length === 1 ? r.descriptors[r.free[0]].id : '',
+      unknowns, reactions, members,
+      compatibility: {delta: r.delta.map(clean), flexibility: r.flexibility.map(row => row.map(clean))}
+    };
+    if (model.section && Section) {
+      const s = Section.evaluate(model, r);
+      if (s)
+        result.section = Object.fromEntries(Object.entries(s).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, clean(v)]));
+    }
+    return {ok: true, errors: [], warnings: checked.warnings, model, result};
+  }
+
+  // A saved file as written by the editor's Save button.
+  const toFile = model => ({version: VERSION, model});
+  const examples = () => Library.examples.map((m, index) => ({index, title: m.title}));
+  const example = index => {
+    const m = Library.examples[index];
+    return m ? normalize(JSON.parse(JSON.stringify(m))).model : null;
+  };
+
+  function help() {
+    const table = (name, rows) => name + ':\n' + Object.entries(rows).map(([key, [type, fallback, meaning]]) =>
+      `  ${key} (${type}${fallback === undefined ? ', required' : ', default ' + JSON.stringify(fallback)}): ${meaning}`).join('\n');
+    return [
+      'TrussSolver: telai piani risolti con il metodo delle forze. Unità F, b, EJ: scrivi solo i coefficienti della traccia.',
+      'Assi globali: x a destra, y in alto, coppie positive antiorarie. Numeri anche come "3/2" o "-1,5".',
+      'Uso: TrussAPI.solve(model) → {ok, errors[{path, message}], model, result}. Nell’editor: TrussSolver.setModel(model).',
+      'Esempio minimo: {nodes: [{id: "A", x: 0, y: 0, supports: ["fixed"]}, {id: "B", x: 4, y: 0, supports: ["rollerY"], fy: -1}], members: [{a: "A", b: "B", qy: -1}]}',
+      'Più vincoli sullo stesso nodo: supports: ["pin", {type: "rotation", kr: 3}] = cerniera + molla rotazionale a terra.',
+      'Incognite (release): reazioni r/NODO/COMP con COMP 0=H 1=V 2=W 3=R, più /INDICE dal secondo vincolo del nodo;',
+      '  aste A/B/n (sforzo normale), A/B/mi (coppia W_AB all’estremo a), A/B/mj (W_BA all’estremo b). Vale anche l’etichetta: "W_AB".',
+      'Collegamenti agli estremi delle travi: cerniera hi/hj: true; pattino slideI/slideJ; carrello interno = cerniera + slide.',
+      'Risultato: M positivo tende il lato tratteggiato (fiberSide); polinomi in x da a, coefficienti crescenti.',
+      'Tipi di vincolo (supports[].type):\n' + Object.entries(SUPPORT_TYPES).map(([k, v]) => '  ' + k + ': ' + v).join('\n'),
+      table('Modello', fields.model), table('Nodo (nodes[])', fields.node), table('Vincolo (nodes[].supports[])', fields.support),
+      table('Asta (members[])', fields.member)
+    ].join('\n');
+  }
+
+  return {VERSION, normalize, solve, help, examples, example, toFile, supportTypes: SUPPORT_TYPES, fields};
+})();
+if (typeof module !== 'undefined')
+  module.exports = TrussAPI;
+
+</script><script>
 (() => {
   const $ = s => document.querySelector(s), {esc} = Draft, tr = I18n.t;
   const paths = {
@@ -2865,14 +3526,16 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
   const fmt = value => ui.decimals ? NumericDisplay.decimal(value) : NumericDisplay.fraction(value);
   let pointer = null;
   let fitNeeded = true;
+  // Types of the external supports of a node. A node may hold several of them.
   const supports = {
-    free: 'Libero',
     pin: 'Cerniera a terra',
     rollerY: 'Carrello · reazione verticale',
     rollerX: 'Carrello · reazione orizzontale',
     sliderY: 'Doppio pendolo · scorre in orizzontale',
     sliderX: 'Doppio pendolo · scorre in verticale',
-    fixed: 'Incastro'
+    fixed: 'Incastro',
+    rotation: 'Blocco della rotazione · molla rotazionale a terra',
+    roller: 'Carrello su piano inclinato'
   };
   // Connection of a beam end to its node: [couple released, sliding mode].
   const connections = {
@@ -2930,7 +3593,8 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
     try {
       result = Mechanics.solve(model);
     } catch (err) {
-      problem = err.message;
+      // The template stays untranslated, so that a change of language translates the message too.
+      problem = {template: err.template || err.message, args: err.args || []};
     }
     render();
   }
@@ -2955,9 +3619,8 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
   }
   function releaseList() {
     const items = [['', tr('Automatica')]];
-    for (const n of model.nodes)
-      Mechanics.supportAxes[n.support].forEach(
-          d => items.push(['r/' + n.id + '/' + d, ['H', 'V', 'W'][d] + '_' + n.id + tr(' · reazione in {0}', n.id)]));
+    for (const r of Mechanics.restraints(model))
+      items.push([r.id, r.label + tr(' · reazione in {0}', r.node)]);
     for (const e of model.members) {
       const id = e.a + '/' + e.b + '/', tag = e.a + '–' + e.b;
       items.push([id + 'n', 'N_' + e.a + e.b + tr(' · sforzo normale di {0}', tag)]);
@@ -2968,21 +3631,34 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
     }
     return items;
   }
-  // Elastic stiffness of each restrained component of a support.
-  function supportDetails(n) {
-    const axes = Mechanics.supportAxes[n.support];
-    if (!axes.length)
-      return '';
-    const springs = [['kx', tr('k orizzontale [EJ/b³]')], ['ky', tr('k verticale [EJ/b³]')], ['kr', tr('k rotazionale [EJ/b]')]];
-    const moves = [['ux', tr('u orizzontale [Fb³/EJ]')], ['uy', tr('v verticale [Fb³/EJ]')], ['ur', tr('φ rotazione ↺ [Fb²/EJ]')]];
-    return '<details' + (axes.some(d => n[springs[d][0]] || n[moves[d][0]]) ? ' open' : '') +
-        '><summary>' + tr('Molle e cedimenti del vincolo') + '</summary><p class="help">' +
-        tr('Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.') + '</p><div class="props">' +
-        axes.map(d => field(springs[d][0], springs[d][1], n[springs[d][0]] || 0)).join('') +
-        '</div><p class="help">' + tr('Spostamento imposto al vincolo, positivo verso destra, verso l’alto o in senso antiorario.') +
-        '</p><div class="props">' +
-        axes.map(d => field(moves[d][0], moves[d][1], n[moves[d][0]] || 0)).join('') + '</div></details>';
+  // External supports of a node, one card each: type, plane of an inclined roller, springs and settlements.
+  const springTitles = ['k orizzontale [EJ/b³]', 'k verticale [EJ/b³]', 'k rotazionale [EJ/b]', 'k normale al piano [EJ/b³]'];
+  const moveTitles = ['u orizzontale [Fb³/EJ]', 'v verticale [Fb³/EJ]', 'φ rotazione ↺ [Fb²/EJ]', 'w normale al piano [Fb³/EJ]'];
+  function supportField(s, key, title, value) {
+    const shown = ui.decimals ? NumericDisplay.plain(value) : NumericDisplay.inputFraction(value);
+    return `<label>${title}<input type="text" data-numeric data-support="${s}" data-support-prop="${key}" value="${esc(shown)}" required></label>`;
   }
+  function supportsEditor(n) {
+    const items = Mechanics.supportsOf(n);
+    let html = items.length ? '' : '<p class="help">' + tr('Nodo libero: nessun vincolo esterno.') + '</p>';
+    items.forEach((item, s) => {
+      const axes = Mechanics.supportAxes[item.type] || [];
+      html += `<div class="support-item" data-support-card="${s}"><label class="full-field">${tr('Vincolo {0}', s + 1)}<select data-support="${s}" data-support-prop="type">${
+        options(Object.entries(supports).map(([k, v]) => [k, tr(v)]), item.type)}</select></label>`;
+      if (item.type === 'roller')
+        html += '<div class="props">' + supportField(s, 'dx', tr('Piano · Δx'), item.dx) + supportField(s, 'dy', 'Δy', item.dy) + '</div>';
+      const keys = d => [Mechanics.springKeys[d], Mechanics.settleKeys[d]];
+      html += '<details' + (axes.some(d => keys(d).some(k => item[k])) ? ' open' : '') + '><summary>' + tr('Molle e cedimenti del vincolo') +
+          '</summary><p class="help">' + tr('Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.') +
+          '</p><div class="props">' + axes.map(d => supportField(s, Mechanics.springKeys[d], tr(springTitles[d]), item[Mechanics.springKeys[d]] || 0)).join('') +
+          '</div><p class="help">' + tr('Spostamento imposto al vincolo, positivo verso destra, verso l’alto o in senso antiorario.') +
+          '</p><div class="props">' + axes.map(d => supportField(s, Mechanics.settleKeys[d], tr(moveTitles[d]), item[Mechanics.settleKeys[d]] || 0)).join('') +
+          `</div></details><button class="link-button" data-support-remove="${s}">${tr('Rimuovi vincolo')}</button></div>`;
+    });
+    return html + `<button id="add-support" class="add-support">${tr('＋ Aggiungi vincolo')}</button>`;
+  }
+  // Text of the model for the JSON box: the same document that Save writes.
+  const modelText = () => JSON.stringify({...model, grid: step}, null, 1);
   // Section check of the exam sheets: reference values, beam, node, width profile and point *.
   function sectionDetails() {
     const s = model.section, ref = model.ref || {b: 1000, F: 1000};
@@ -3039,6 +3715,55 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       change(() => { model.section.profile = profile; });
     };
   }
+  function supportHandlers(n) {
+    const list = () => {
+      if (!Array.isArray(n.supports)) n.supports = Mechanics.supportsOf(n);
+      delete n.support;
+      return n.supports;
+    };
+    const keepRelease = () => {
+      if (!releaseList().some(([v]) => v === model.release)) model.release = '';
+    };
+    document.querySelectorAll('[data-support-prop]').forEach(input => input.onchange = () => {
+      const s = +input.dataset.support, key = input.dataset.supportProp;
+      if (key === 'type') {
+        change(() => {
+          const item = list()[s], axes = Mechanics.supportAxes[input.value];
+          item.type = input.value;
+          // Springs and settlements stay only on the components that the new support restrains.
+          [...Mechanics.springKeys, ...Mechanics.settleKeys].forEach((k, i) => {
+            if (!axes.includes(i % 4)) delete item[k];
+          });
+          if (item.type === 'roller' && !(Number.isFinite(item.dx) && Number.isFinite(item.dy))) Object.assign(item, {dx: 1, dy: 1});
+          if (item.type !== 'roller') { delete item.dx; delete item.dy; }
+          keepRelease();
+        });
+        return;
+      }
+      const value = NumericDisplay.parse(input.value);
+      if (!Number.isFinite(value) || (Mechanics.springKeys.includes(key) && value < 0)) {
+        input.setCustomValidity(tr('Inserisci un decimale o una frazione valida. EA ed EJ devono essere positivi e le molle hanno rigidezza positiva o nulla.'));
+        input.reportValidity();
+        input.oninput = () => input.setCustomValidity('');
+        return;
+      }
+      change(() => {
+        const item = list()[s];
+        if (value || key === 'dx' || key === 'dy') item[key] = value;
+        else delete item[key];
+      });
+    });
+    document.querySelectorAll('[data-support-remove]').forEach(button => button.onclick = () => change(() => {
+      list().splice(+button.dataset.supportRemove, 1);
+      keepRelease();
+    }));
+    if ($('#add-support'))
+      $('#add-support').onclick = () => change(() => {
+        // The first support is a pinned one; a further one most often adds a rotational spring.
+        list().push({type: list().length ? 'rotation' : 'pin'});
+        keepRelease();
+      });
+  }
   function inspector() {
     const o = obj(), isNode = selection[0] === 'n', isEdge = selection[0] === 'e';
     const choices = [
@@ -3051,8 +3776,7 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       html += '<span class="cap">' + tr('Nome') + '</span><label class="full-field">' + tr('Lettera del nodo sulla traccia') +
           '<input id="node-name" maxlength="14" autocomplete="off" value="' +
           esc(o.id) + '"></label><span class="cap">' + tr('Geometria') + '</span><div class="props">' + field('x', 'x [b]', o.x) +
-          field('y', 'y [b]', o.y) + '</div><span class="cap">' + tr('Vincolo esterno') + '</span>' +
-          select('support', tr('Tipo di appoggio'), Object.entries(supports).map(([k, v]) => [k, tr(v)]), o.support) + supportDetails(o) +
+          field('y', 'y [b]', o.y) + '</div><span class="cap">' + tr('Vincoli esterni') + '</span>' + supportsEditor(o) +
           '<span class="cap">' + tr('Carichi nodali') + '</span><div class="props">' + field('fx', 'H [F]', o.fx) +
           field('fy', 'V [F]', o.fy) + field('m', tr('Coppia W ↺ [Fb]'), o.m) + '</div>';
     } else if (isEdge) {
@@ -3100,7 +3824,7 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
           '</div></details>';
     } else {
       if (typeof model.note === 'string') html += '<p class="help">' + esc(tr(model.note)) + '</p>';
-      const restraint = model.nodes.filter(n => n.support !== 'free').length;
+      const restraint = model.nodes.reduce((sum, n) => sum + Mechanics.supportsOf(n).length, 0);
       html +=
           `<div class="setting"><span>${tr('Schema')}</span><strong>${tr('Telaio piano')}</strong></div><div class="setting"><span>${tr('Vincoli esterni')}</span><strong>${
               restraint}</strong></div><div class="setting"><span>${tr('Unità')}</span><strong>F · b · EJ</strong></div><span class="cap">${tr('Metodo delle forze')}</span>` +
@@ -3108,7 +3832,11 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
           check('axial', tr('Includi la deformabilità assiale'), model.axial) + sectionDetails() +
           `<details class="model-opts"><summary>${tr('Impostazioni del disegno')}</summary><div class="props"><label class="span2">${tr('Nome del modello')}<input id="rename" maxlength="70" value="${
               esc(tr(model.title))}"></label><label>${tr('Passo griglia [b]')}<select id="grid">${
-              options([.1, .25, .5, 1, 2].map(n => [n, fmt(n)]), step)}</select></label></div></details>`;
+              options([.1, .25, .5, 1, 2].map(n => [n, fmt(n)]), step)}</select></label></div></details>` +
+          `<details class="model-opts" id="json-panel"><summary>${tr('Modello JSON')}</summary><p class="help">${
+              tr('Incolla o modifica il modello e premi Applica. Gli assistenti AI possono usare window.TrussSolver: TrussSolver.help() spiega il formato.')}</p>` +
+          `<textarea id="model-json" rows="12" spellcheck="false" aria-label="${tr('Modello JSON')}">${esc(modelText())}</textarea>` +
+          `<button id="apply-json">${tr('Applica JSON')}</button><div id="json-errors" class="json-errors" role="alert"></div></details>`;
     }
     if (selection)
       html += '<button class="delete" id="remove">' + (isNode ? tr('Elimina nodo') : tr('Elimina asta')) + '</button>';
@@ -3155,12 +3883,6 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
           o.springI = 0;
         if (key === 'hj' && value)
           o.springJ = 0;
-        if (key === 'support')
-          // A settlement needs a restrained component.
-          ['ux', 'uy', 'ur'].forEach((u, d) => {
-            if (!Mechanics.supportAxes[value].includes(d))
-              o[u] = 0;
-          });
         if (key === 'type' && value === 'bar')
           Object.assign(o, {qx: 0, qy: 0, kappa: 0, hi: false, hj: false, springI: 0, springJ: 0, slideI: '', slideJ: '',
                             ...Object.fromEntries(endLoadKeys.map(k => [k, 0]))});
@@ -3169,6 +3891,14 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       }, key === 'x' || key === 'y');
     });
     sectionHandlers();
+    if (isNode) supportHandlers(o);
+    if ($('#apply-json'))
+      $('#apply-json').onclick = () => {
+        const answer = applyModel($('#model-json').value);
+        if ($('#json-panel')) $('#json-panel').open = true;
+        if (!answer.ok)
+          $('#json-errors').innerHTML = '<ul>' + answer.errors.map(e => '<li><code>' + esc(e.path || 'model') + '</code> ' + esc(e.message) + '</li>').join('') + '</ul>';
+      };
     if ($('#node-name'))
       $('#node-name').onchange = e => {
         const input = e.target, name = input.value.trim(), trial = clone(model);
@@ -3278,7 +4008,7 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       });
     else
       $('#analysis').innerHTML = '<div class="note ' + (problem ? 'error-box' : '') + '">' +
-          esc(problem ? tr(problem) : tr('Premi Calcola per ottenere i diagrammi e lo svolgimento del modello corrente.')) +
+          esc(problem ? tr(problem.template, ...problem.args) : tr('Premi Calcola per ottenere i diagrammi e lo svolgimento del modello corrente.')) +
           '</div>';
   }
   function render() {
@@ -3416,7 +4146,7 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
   };
   $('#save').onclick = () => {
     const url = URL.createObjectURL(
-        new Blob([JSON.stringify({version: 2, model: {...model, grid: step}}, null, 2)], {type: 'application/json'}));
+        new Blob([JSON.stringify(TrussAPI.toFile({...model, grid: step}), null, 2)], {type: 'application/json'}));
     const a = document.createElement('a');
     a.href = url;
     a.download = (model.title.replace(/[^\p{L}\p{N}_-]/gu, '_') || 'struttura') + '.json';
@@ -3431,48 +4161,13 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
     try {
       if (f.size > 1000000)
         throw Error();
-      const doc = JSON.parse(await f.text()), m = doc.model;
-      if (![1, 2].includes(doc.version) || !m || typeof m.title !== 'string' || typeof m.axial !== 'boolean' ||
-          typeof m.release !== 'string' || !Array.isArray(m.nodes) || !Array.isArray(m.members) ||
-          m.nodes.length > 120 || m.members.length > 200)
-        throw Error();
-      const ids = new Set();
-      for (const n of m.nodes) {
-        if (!n || typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,14}$/.test(n.id) || ids.has(n.id) ||
-            !Object.hasOwn(supports, n.support) || ![n.x, n.y, n.fx, n.fy, n.m].every(Number.isFinite) ||
-            ![n.kx, n.ky, n.kr].every(k => k === undefined || (Number.isFinite(k) && k >= 0)) ||
-            ![n.ux, n.uy, n.ur].every(u => u === undefined || Number.isFinite(u)))
-          throw Error();
-        ids.add(n.id);
-      }
-      for (const a of m.members)
-        if (!a || !ids.has(a.a) || !ids.has(a.b) || a.a === a.b || !['beam', 'bar'].includes(a.type) ||
-            typeof a.hi !== 'boolean' || typeof a.hj !== 'boolean' ||
-            ![a.ei, a.ea, a.qx, a.qy, a.eps, a.kappa].every(Number.isFinite))
-          throw Error();
-      for (const a of m.members) {
-        if (a.fiberSide === undefined) a.fiberSide = 'right';
-        if (!['left','right'].includes(a.fiberSide)) throw Error();
-        if (!endLoadKeys.every(k => a[k] === undefined || Number.isFinite(a[k]))) throw Error();
-        for (const end of ['I', 'J']) {
-          const mode = a['slide' + end];
-          if (![undefined, '', 'axis', 'normal', 'incl'].includes(mode)) throw Error();
-          if (mode === 'incl' && ![a['slide' + end + 'dx'], a['slide' + end + 'dy']].every(Number.isFinite)) throw Error();
-        }
-      }
-      // Version 1 files were written in kN and m: read them with F = 1 kN, b = 1 m and EJ = 1 kN·m².
-      if (doc.version === 1) {
-        delete m.exercise;
-        m.ref = {b: 1000, F: 1000};
-      }
-      if (m.ref !== undefined && !(m.ref && [m.ref.b, m.ref.F].every(v => Number.isFinite(v) && v > 0))) throw Error();
-      if (m.grid !== undefined && !(Number.isFinite(m.grid) && m.grid > 0)) throw Error();
-      if (m.section !== undefined && !(m.section && [m.section.from, m.section.to, m.section.at].every(v => typeof v === 'string') &&
-          Number.isFinite(m.section.cut) && CrossSection.valid(m.section.profile))) throw Error();
+      const answer = TrussAPI.normalize(await f.text());
+      if (!answer.ok) throw Error(answer.errors.map(e => (e.path ? e.path + ': ' : '') + e.message).join(' · '));
+      const m = answer.model;
       load(m);
-    } catch {
+    } catch (err) {
       $('#hint').textContent =
-          tr('Impossibile aprire il file. Seleziona un modello JSON salvato da TrussSolver.');
+          tr('Impossibile aprire il file. Seleziona un modello JSON salvato da TrussSolver.') + (err.message ? ' ' + err.message : '');
     }
     e.target.value = '';
   };
@@ -3491,6 +4186,44 @@ if (typeof module !== 'undefined') module.exports = BoardNavigation;
       render();
     }
   });
+  // Loads a model given as an object, a saved file or JSON text, after the checks of TrussAPI.
+  // Returns the same answer as TrussAPI.solve: the editor shows the model and its results.
+  function applyModel(input) {
+    const checked = TrussAPI.normalize(input);
+    if (!checked.ok) return checked;
+    load(checked.model);
+    return TrussAPI.solve(checked.model);
+  }
+  // Control of the live editor for scripts and AI agents (Claude in Chrome, the console):
+  // TrussSolver.help() describes the model, setModel() draws and solves it in one call.
+  window.TrussAPI = TrussAPI;
+  window.TrussSolver = {
+    version: TrussAPI.VERSION,
+    help: TrussAPI.help,
+    // The model shown in the editor, in the format of setModel.
+    getModel: () => clone({...model, grid: step}),
+    setModel: applyModel,
+    // Solves a model without showing it, or the one in the editor when called without arguments.
+    solve: input => TrussAPI.solve(input === undefined ? {...model, grid: step} : input),
+    // Changes the model in the editor with a function that edits a copy of it, then solves it.
+    update(edit) {
+      const draft = clone({...model, grid: step}), returned = edit(draft);
+      return applyModel(returned && typeof returned === 'object' ? returned : draft);
+    },
+    examples: TrussAPI.examples,
+    loadExample: index => applyModel(Models.examples[index]),
+    // Result tab (diagrams, reactions, equilibrium, plv, section), stage ('final', 'primary', or '0', '1', ... for a service structure),
+    // member whose equations are shown, decimals and language ('it' or 'en').
+    show({tab, stage, member, decimals, language} = {}) {
+      if (language) { $('#language').value = language; $('#language').onchange({target: $('#language')}); }
+      if (decimals !== undefined) { ui.decimals = Boolean(decimals); $('#show-decimals').checked = ui.decimals; }
+      Object.assign(ui, Object.fromEntries(Object.entries({tab, stage, member}).filter(([, v]) => v !== undefined)));
+      render();
+      return {tab: ui.tab, stage: ui.stage, member: ui.member, decimals: ui.decimals, language: I18n.lang};
+    },
+    // Error of the last solve shown in the editor, or '' when the model was solved.
+    get problem() { return problem ? tr(problem.template, ...problem.args) : ''; }
+  };
   document.getElementById('workspace').hidden = false;
   calculate();
   document.getElementById('startup-help').remove();

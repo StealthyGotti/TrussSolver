@@ -1,8 +1,15 @@
 // Models are written in the units of the exam sheets: lengths in b, forces in F,
 // couples in W = Fb, distributed loads in q = F/b and stiffnesses in EJ.
 const Models = (() => {
-  const node = (id, x, y, support = 'free', loads = {}) =>
-      ({id, x, y, support, fx: 0, fy: 0, m: 0, ...loads});
+  // A node with its list of external supports. The fourth argument is one support name ('pin'),
+  // one support with its springs and settlements ({type: 'rollerX', kx: 4}) or a list of them.
+  const node = (id, x, y, supports = [], loads = {}) => ({
+    id, x, y,
+    supports: (Array.isArray(supports) ? supports : [supports])
+        .filter(item => item && item !== 'free')
+        .map(item => typeof item === 'string' ? {type: item} : {...item}),
+    fx: 0, fy: 0, m: 0, ...loads
+  });
   // An a → b member is named ab on the sheets. Its dashed side is on the right of that direction.
   const beam = (a, b, data = {}) => ({
     a,
@@ -36,9 +43,12 @@ const Models = (() => {
     for (const e of model.members)
       Object.assign(e, {a: swap(e.a), b: swap(e.b)});
     // Unknowns are named r/node/component for reactions and a/b/kind for member actions.
+    // The second support of a node adds its index: r/node/component/1.
     const parts = (model.release || '').split('/');
-    if (parts.length === 3)
-      model.release = (parts[0] === 'r' ? ['r', swap(parts[1]), parts[2]] : [swap(parts[0]), swap(parts[1]), parts[2]]).join('/');
+    if (parts[0] === 'r' && parts.length >= 3)
+      model.release = ['r', swap(parts[1]), ...parts.slice(2)].join('/');
+    else if (parts.length === 3)
+      model.release = [swap(parts[0]), swap(parts[1]), parts[2]].join('/');
     if (model.section)
       Object.assign(model.section, {from: swap(model.section.from), to: swap(model.section.to), at: swap(model.section.at)});
     return '';
@@ -111,7 +121,7 @@ const Models = (() => {
     release: 'B/C/mi',
     nodes: [
       node('A', 0, 3, 'rollerY'), node('B', 4, 0), node('C', 6, 0), node('D', 8, 0, 'sliderY'),
-      node('E', 10, 0, 'rollerX', {kx: 4}), node('F', 6, 5, 'free', {m: -1}), node('G', 8, 5), node('H', 10, 5)
+      node('E', 10, 0, {type: 'rollerX', kx: 4}), node('F', 6, 5, 'free', {m: -1}), node('G', 8, 5), node('H', 10, 5)
     ],
     members: [
       beam('A', 'B', {kappa: -1, fxI: 1}), beam('B', 'C'), beam('C', 'D'), beam('D', 'E', {hj: true}),
@@ -129,7 +139,7 @@ const Models = (() => {
     nodes: [
       node('A', 0, 1, 'free', {fy: 2}), node('B', 2, 1), node('C', 2, 2), node('D', 4, 2), node('E', 6, 2),
       node('F', 4, 1), node('G', 2, 0, 'rollerY'), node('H', 4, 0, 'rollerX', {m: 1}),
-      node('I', 6, 1, 'pin', {uy: 3})
+      node('I', 6, 1, {type: 'pin', uy: 3})
     ],
     members: [
       beam('A', 'B'), beam('B', 'C', {qx: 5, hi: true}), beam('C', 'D'), beam('D', 'E'),

@@ -59,6 +59,10 @@ const Draft = (() => {
     if (axes.includes(2) && axes.length === 2)
       // Doppio pendolo: blocks the rotation and the translation towards the ground.
       return turned + line(0, 0, 0, 7, green, 2.4) + plate(7, 10) + plate(13, 13) + hatch(14.5, 13) + '</g>';
+    if (axes.includes(2) && spring)
+      // Rotational spring to the ground: a spiral around the node anchored to a small plate.
+      return turned + path('M 0 0 C 7 0 7 7 0 7 C -10 7 -10 -6 0 -7 C 13 -7 13 12 0 13 L 0 17', green, 'none', 1.3) +
+          plate(17, 9) + hatch(18.5, 9) + '</g>';
     if (axes.includes(2))
       return label(x + ox * 24, y + oy * 24 + 4, 'W', green, 11);
     if (axes.length === 2)
@@ -202,7 +206,7 @@ const Draft = (() => {
     const caption = (value, symbol) => (Math.abs(value) === 1 ? '' : fmt(Math.abs(value))) + symbol;
     // A node is drawn as one hinge when at most one of its member ends transmits a couple.
     const centralHinges = new Set(model.nodes.filter(n => {
-      if(n.m || Mechanics.supportAxes[n.support].includes(2)) return false;
+      if(n.m || Mechanics.supportsOf(n).some(item => Mechanics.supportAxes[item.type].includes(2))) return false;
       const ends=model.members.flatMap(e=>[[e,e.a,e.hi,e.slideI,e.springI],[e,e.b,e.hj,e.slideJ,e.springJ]]
         .filter(end=>end[1]===n.id));
       if (ends.length<2 || ends.some(end=>end[3] || end[4])) return false;
@@ -348,26 +352,39 @@ const Draft = (() => {
     });
     model.nodes.forEach((n, i) => {
       const [x, y] = at(n.id), chosen = selected === 'n' + i || first === n.id;
-      const axes = Mechanics.supportAxes[n.support].filter(
-          d => !rel.some(a => a.kind === 'r' && a.k === i && a.d === d));
-      if (editable && axes.length) {
+      // Each support of the node gets its own side, away from the members and from the other supports.
+      const used = [];
+      Mechanics.supportsOf(n).forEach((item, si) => {
+        const axes = (Mechanics.supportAxes[item.type] || []).filter(
+            d => !rel.some(a => a.kind === 'r' && a.k === i && a.s === si && a.d === d));
+        if (!editable || !axes.length) return;
         // Preference on ties: ground below, wall on the left, wall on the right, ceiling.
         const sides = [[0, 1], [-1, 0], [1, 0], [0, -1]];
-        const free = axes.length === 3 || (axes.length === 2 && !axes.includes(2)) ? sides :
-            sides.filter(d => (axes.includes(0) && !axes.includes(1)) === (d[0] !== 0));
-        const [ox, oy] = outward(n.id, [x, y], free);
-        symbols += support(x, y, axes, ox, oy, centralHinges.has(n.id), axes.some(d => [n.kx, n.ky, n.kr][d]));
+        let free;
+        if (item.type === 'roller') {
+          // The plate of an inclined roller lies along its plane: the ground is on either side of the normal.
+          const norm = Math.hypot(item.dx, item.dy), nx = -item.dy / norm, ny = -item.dx / norm;
+          free = [[nx, ny], [-nx, -ny]];
+        } else
+          free = axes.length === 3 || (axes.length === 2 && !axes.includes(2)) || (axes.length === 1 && axes[0] === 2) ? sides :
+              sides.filter(d => (axes.includes(0) && !axes.includes(1)) === (d[0] !== 0));
+        const open = free.filter(d => !used.some(u => u[0] * d[0] + u[1] * d[1] > .9));
+        const [ox, oy] = outward(n.id, [x, y], open.length ? open : free);
+        used.push([ox, oy]);
+        const springs = axes.some(d => item[Mechanics.springKeys[d]]);
+        symbols += support(x, y, axes, ox, oy, centralHinges.has(n.id), springs);
         // Imposed settlement: a short arrow beyond the support, captioned in multiples of δ = Fb³/EJ.
-        [[n.ux, 1, 0], [n.uy, 0, -1]].forEach(([moved, ax, ay]) => {
+        const normal = item.type === 'roller' ? Mechanics.restraints({nodes: [{id: n.id, supports: [item]}]})[0].dir : [0, 0];
+        [[item.ux, 1, 0], [item.uy, 0, -1], [item.un, normal[0], -normal[1]]].forEach(([moved, ax, ay]) => {
           if (!moved) return;
           const sign = Math.sign(moved), cx = x + ox * 44 + Math.abs(ay) * 12 * (ox ? 0 : 1), cy = y + oy * 44;
-          symbols += line(cx - Math.abs(ay) * 9, cy - Math.abs(ax) * 9, cx + Math.abs(ay) * 9, cy + Math.abs(ax) * 9, green, 1) +
+          symbols += line(cx - ay * 9, cy + ax * 9, cx + ay * 9, cy - ax * 9, green, 1) +
               arrow(cx - ax * sign * 9, cy - ay * sign * 9, cx + ax * sign * 9, cy + ay * sign * 9, green, 1.4) +
               label(cx + ox * 16 + (ox ? 0 : 14), cy + oy * 10 + 4, caption(moved, 'δ'), green, 11);
         });
-        if (n.ur)
-          symbols += label(x + ox * 44, y + oy * 44 + 4, caption(n.ur, 'φ'), green, 11);
-      }
+        if (item.ur)
+          symbols += label(x + ox * 44, y + oy * 44 + 4, caption(item.ur, 'φ'), green, 11);
+      });
       if (showLoads && realLoads) {
         symbols += pointLoad(x, y, n.fx, 0, caption(n.fx, 'F'), (x-w/2)*n.fx>0) +
             pointLoad(x, y, 0, n.fy, caption(n.fy, 'F'));
@@ -376,8 +393,7 @@ const Draft = (() => {
       }
       for (const d of shown) {
         if (d.kind !== 'r' || d.k !== i) continue;
-        symbols += d.d === 2 ? couple(x, y, 1, unknownName(d)) :
-            pointLoad(x, y, d.d === 0 ? 1 : 0, d.d === 1 ? 1 : 0, unknownName(d), true);
+        symbols += d.d === 2 ? couple(x, y, 1, unknownName(d)) : pointLoad(x, y, d.dir[0], d.dir[1], unknownName(d), true);
       }
       if (!editable) return;
       if (chosen)
