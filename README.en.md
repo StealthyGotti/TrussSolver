@@ -20,7 +20,7 @@ Questions about the tool, or interested in private tutoring on these topics? [Co
 
 ### Phones and tablets
 
-Once published on GitHub Pages, open [TrussSolver](https://stealthygotti.github.io/TrussSolver/) in Safari or Chrome. The Files preview on iPhone and iPad can prevent the editor from starting.
+Once published on GitHub Pages, open [TrussSolver](https://ccarl0.github.io/TrussSolver/) in Safari or Chrome. The Files preview on iPhone and iPad can prevent the editor from starting.
 
 Tap a node or member and use **Properties** to edit it. Pan with the hand tool and zoom with two fingers or the zoom buttons. Swipe outside the board to scroll the page.
 

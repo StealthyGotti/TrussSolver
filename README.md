@@ -22,7 +22,7 @@ Hai domande, consigli o ti interessano ripetizioni su materie di Aerospaziale? [
 
 ### Telefono e tablet
 
-Dopo la pubblicazione su GitHub Pages, apri [TrussSolver](https://stealthygotti.github.io/TrussSolver/) in Safari o Chrome. L’anteprima di File su iPhone e iPad può impedire l’avvio dell’editor.
+Dopo la pubblicazione su GitHub Pages, apri [TrussSolver](https://ccarl0.github.io/TrussSolver/) in Safari o Chrome. L’anteprima di File su iPhone e iPad può impedire l’avvio dell’editor.
 
 Tocca un nodo o un’asta e usa **Proprietà** per modificarli. Sposta la tavola con la manina e usa due dita o i pulsanti dello zoom per ingrandire. Scorri fuori dalla tavola per muoverti nella pagina.
 
