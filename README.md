@@ -22,7 +22,7 @@ Hai domande, consigli o ti interessano ripetizioni su materie di Aerospaziale? [
 
 ### Telefono e tablet
 
-Dopo la pubblicazione su GitHub Pages, apri [TrussSolver](https://stealthygotti.github.io/TrussSolver/) in Safari o Chrome. L’anteprima di File su iPhone e iPad può impedire l’avvio dell’editor.
+Dopo la pubblicazione su GitHub Pages, apri [TrussSolver](https://ccarl0.github.io/TrussSolver/) in Safari o Chrome. L’anteprima di File su iPhone e iPad può impedire l’avvio dell’editor.
 
 Tocca un nodo o un’asta e usa **Proprietà** per modificarli. Sposta la tavola con la manina e usa due dita o i pulsanti dello zoom per ingrandire. Scorri fuori dalla tavola per muoverti nella pagina.
 
@@ -42,7 +42,7 @@ Scegli **Modelli → Nuovo disegno** e segui l’ordine della traccia.
 
 1. **Nodi.** Con **Nodo** tocca la griglia nei punti con una lettera. Un quadretto vale mezzo b. Poi seleziona ogni nodo e scrivi nel campo **Nome** la lettera che ha sulla traccia.
 2. **Aste.** Con **Asta** tocca il primo e poi il secondo nodo, nell’ordine del nome dell’asta: per l’asta CA tocca prima C e poi A.
-3. **Vincoli a terra.** Seleziona il nodo e scegli il **Tipo di appoggio**.
+3. **Vincoli a terra.** Seleziona il nodo e premi **＋ Aggiungi vincolo**, poi scegli il tipo. Un nodo può avere più vincoli, ognuno con le sue molle e i suoi cedimenti.
 4. **Cerniere, pattini e carrelli interni.** Seleziona l’asta e in **Collegamenti ai nodi** scegli come si attacca a ciascun estremo.
 5. **Carichi.** Forze e coppie sui nodi, carico distribuito ed effetti termici sulle aste.
 6. **Calcola.** In **Modello completo** scegli l’incognita indicata dalla traccia, poi premi **Calcola**.
@@ -53,7 +53,9 @@ Scegli **Modelli → Nuovo disegno** e segui l’ordine della traccia.
 
 | Sulla traccia | Dove si inserisce |
 | --- | --- |
-| Carrello, cerniera a terra, incastro, doppio pendolo | Nodo → **Tipo di appoggio** |
+| Carrello, cerniera a terra, incastro, doppio pendolo | Nodo → **Vincoli esterni** → **＋ Aggiungi vincolo** |
+| Carrello su piano inclinato a terra | Nodo → vincolo **Carrello su piano inclinato**, con Δx e Δy del piano |
+| Cerniera a terra con molla rotazionale, più vincoli sullo stesso nodo | Nodo → aggiungi un vincolo per ciascuno: **Cerniera a terra** e **Blocco della rotazione** con k |
 | Cerchio centrato su un nodo: cerniera fra le aste | Asta → **Collegamenti ai nodi** → Cerniera |
 | Pattino: due trattini sull’asta o manicotto a U | Asta → **Collegamenti ai nodi** → Pattino |
 | Carrello fra due aste, anche con «Piano 1:1» | Asta → **Collegamenti ai nodi** → Carrello. Per il piano 1:1 scrivi Δx = 1 e Δy = 1 |
@@ -88,7 +90,7 @@ Tutte le aste dei temi hanno rigidezza EJ, cioè `1`, già impostata. Puoi scriv
 | **Azioni interne** | I diagrammi N, T e M della struttura finale, della principale e di servizio. Sotto, le equazioni N(x), T(x) e M(x) dell’asta che scegli |
 | **Reazioni** | Ogni asta isolata con le forze ai suoi estremi, e le reazioni dei vincoli |
 | **Equilibrio** | Il sistema delle equazioni di equilibrio |
-| **Lavori virtuali** | Schema di calcolo, diagrammi M₀ e Mₓ, quadro dei contributi del PLV, integrali svolti e valore di X |
+| **Lavori virtuali** | Schema di calcolo, diagrammi M₀ e Mₓ, quadro dei contributi del PLV, integrali svolti e valore di X; spostamento o rotazione di qualsiasi punto con il carico unitario virtuale, il suo quadro e gli integrali |
 | **Sezione** | Baricentro, momenti d’inerzia e tensioni σ, τ e von Mises |
 
 Il **tratteggio** accanto a ogni asta indica il lato teso per momento positivo. All’inizio sta a destra di chi percorre l’asta dalla prima alla seconda lettera, come sulle tracce.
@@ -124,7 +126,11 @@ L’[indice dei tutorial](tutorial/README.md) spiega come leggere schemi e segni
 
 Telai piani elastici con aste rettilinee, risolti con il metodo delle forze e il principio dei lavori virtuali. Contano la flessione, gli effetti termici, le molle e i cedimenti. La deformabilità assiale è facoltativa e nei temi è spenta.
 
-Non sono previsti carichi distribuiti variabili, vincoli a terra inclinati e sezioni non simmetriche.
+Non sono previsti carichi distribuiti variabili e sezioni non simmetriche.
+
+## Per assistenti AI e script
+
+Il modello si può scrivere direttamente in JSON e risolvere senza disegnarlo. Nella pagina, ad esempio con Claude in Chrome, basta `TrussSolver.setModel(modello)`; da terminale `node scripts/solve.cjs modello.json`. Il formato, le convenzioni dei segni e tutti i comandi sono in [API.md](API.md). Senza JavaScript si usa **Modello completo → Modello JSON**.
 
 ## Per chi vuole guardare il codice
 
@@ -133,6 +139,7 @@ Il progetto è in JavaScript puro, senza pacchetti da installare.
 | File | Che cosa fa |
 | --- | --- |
 | [src/solver.js](src/solver.js) | Equilibrio, vincoli, lavori virtuali e congruenza |
+| [src/api.js](src/api.js) e [scripts/solve.cjs](scripts/solve.cjs) | Modello JSON controllato campo per campo e risultati in JSON |
 | [src/examples.js](src/examples.js) | I temi del menu Modelli |
 | [src/section.js](src/section.js) | Sezione e tensioni |
 | [src/numbers.js](src/numbers.js) | Frazioni, radici e decimali |

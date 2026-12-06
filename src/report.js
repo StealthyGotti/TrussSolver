@@ -68,7 +68,8 @@ const Report = (() => {
   function release(d, model) {
     if (d.kind === 'r')
       return tr(['Libera la traslazione orizzontale del nodo {0}.', 'Libera la traslazione verticale del nodo {0}.',
-                 'Libera la rotazione del nodo {0}.'][d.d], model.nodes[d.k].id);
+                 'Libera la rotazione del nodo {0}.', 'Libera la traslazione del nodo {0} normale al piano del carrello.'][d.d],
+                model.nodes[d.k].id);
     const e = model.members[d.k];
     if (d.kind === 'n')
       return e.type === 'bar' ?
@@ -114,20 +115,7 @@ const Report = (() => {
 
   // Forces and couple that each node applies to the two ends of every member, in global axes:
   // H_AB, V_AB and W_AB act on member AB at A.
-  function endActions(r, state) {
-    return r.elements.map((e, k) => {
-      const f = state.fields[k], real = !r.service.includes(state);
-      const at = (poly, x) => Mechanics.evaluate(poly, x);
-      return [0, 1].map(end => {
-        const x = end ? e.L : 0, sign = end ? 1 : -1, load = real ? e.endLoads[end] : [0, 0, 0];
-        const n = at(f.N, x), t = at(f.T, x), m = at(f.M, x);
-        return {
-          member: k, end, from: end ? e.b : e.a, to: end ? e.a : e.b,
-          h: sign * (n * e.c + t * e.s) - load[0], v: sign * (n * e.s - t * e.c) - load[1], w: sign * m - load[2]
-        };
-      });
-    });
-  }
+  const endActions = (r, state) => Mechanics.endActions(r, state);
 
   // N, T and M of one member as functions of x, on the primary structure, on every service
   // structure (per unit of its unknown, written with the symbol X) and on the final one.
@@ -220,7 +208,7 @@ const Report = (() => {
         extra(p.node, tr('molla del vincolo') + ' ' + symbol + '(' + name(p.label.replace('_', '_o')) + '+X' + name(p.label.replace('_', '_x')) + ')/k' + sub,
               blank(p.spring), unknowns.map((_, j) => blankFlex(r.supportX[i][j][n].spring, j)));
       if (p.moved)
-        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ']['HVW'.indexOf(p.label[0])] + sub, known(p.settle), unknowns.map(() => ''));
+        extra(p.node, tr('cedimento nodo') + ' −' + symbol + ' ' + ['u', 'v', 'φ', 'w'][p.d] + sub, known(p.settle), unknowns.map(() => ''));
     });
     extra('', tr('totali'), known(r.delta[i]), unknowns.map((_, j) => flex(r.flexibility[i][j], j)));
     extra('', tr('iperstatica') + ' ' + name(X(i) + '=' + d.label), fmt(r.X[i]) + d.unit, unknowns.map(() => ''));
@@ -254,6 +242,79 @@ const Report = (() => {
                         unitOf(1, 2 + oi)));
     });
     return lines.length ? '<div class="formula developments">' + lines.join('<br>') + '</div>' : '';
+  }
+
+  // Displacements that the virtual work sheet can compute: translations and rotations of the nodes,
+  // rotations of the beam ends and relative rotations at their hinges. Each comes with its unit loads.
+  function targets(model) {
+    const texts = {
+      u: t => tr('spostamento orizzontale di {0}', t.node), v: t => tr('spostamento verticale di {0}', t.node),
+      'φ': t => tr('rotazione del nodo {0}', t.node),
+      end: t => tr('rotazione dell’estremo {0} dell’asta {1}', t.end, t.member.replace('/', '')),
+      relative: t => tr('rotazione relativa alla cerniera in {0} dell’asta {1}', t.end, t.member.replace('/', ''))
+    };
+    return Mechanics.displacementTargets(model).map(t => [t.key, t.symbol, texts[t.kind](t), t.loads]);
+  }
+  // Virtual work sheet of one displacement: virtual system, table of the contributions and integrals.
+  function displacementSheet(model, r, ui, fmt, plot) {
+    const list = targets(model), chosen = list.find(t => t[0] === ui.target);
+    const picker = `<select id="plv-target" aria-label="${tr('Spostamento da calcolare')}"><option value="">${tr('Scegli lo spostamento da calcolare')}</option>${
+        list.map(([key, symbol, text]) => `<option value="${esc(key)}" ${chosen && chosen[0] === key ? 'selected' : ''}>${
+            esc(symbol.replace('_', ' ') + ' · ' + text)}</option>`).join('')}</select>`;
+    let html = `<h3>${tr('Spostamenti con il PLV')}</h3><div class="result-bar">${picker}</div>`;
+    if (!chosen)
+      return html + '<p class="help">' + tr('Scegli un nodo o un estremo d’asta: il foglio applica il carico unitario corrispondente e calcola lo spostamento con il principio dei lavori virtuali.') + '</p>';
+    let d;
+    try {
+      d = Mechanics.displacement(model, {name: chosen[1], loads: chosen[3]}, r);
+    } catch (err) {
+      return html + '<div class="note error-box">' + esc(tr(err.template || err.message, ...(err.args || []))) + '</div>';
+    }
+    const oi = d.kind === 'translation' ? 1 : 0, symbol = chosen[1];
+    const known = value => Math.abs(value) < 1e-12 ? '0' : fmt(value) + unitOf(1, 2 + oi);
+    const mv = 'M′', curved = r.elements.some(e => e.kappa);
+    const load = d.kind === 'translation' ? tr('una forza unitaria') : tr('una coppia unitaria');
+    html += `<p class="help">${name(tr('Sistema virtuale: {0} nel verso positivo di {1}, sulla struttura rilasciata del calcolo con le incognite iperstatiche nulle (teorema di riduzione). Sistema reale: la struttura finale.', load, symbol))} ${
+        name(tr('1 · {0} = Σ ∫ M′M/EJ dx + i contributi di deformazioni impresse, molle e cedimenti.', symbol))}</p>
+      <div class="diagram-sheet">${plot('plv-virtual', {model: d.model, result: d.virtual, state: d.virtual.primary, component: 'M', showLoads: true, virtual: oi ? {N: '1', T: '1', M: 'b'} : {N: '1/b', T: '1/b', M: '1'}},
+          mv + ' ' + tr('flessione dal carico unitario') + ' · ' + name(symbol))}</div>`;
+    const heads = ['→', mv + '(x)', 'M(x)', mv + 'M', '∫' + mv + 'M/EJ dx'];
+    let rows = '';
+    r.elements.forEach((e, k) => {
+      const a = d.virtual.primary.fields[k].M, b = r.final.fields[k].M;
+      rows += '<tr><td>' + name(e.a + e.b) + ' ' + lengthOf(e.L, fmt) + '</td><td>' + name(polynomial(a, 0, oi, fmt)) + '</td><td>' +
+          name(polynomial(b, 1, 1, fmt, '', true)) + '</td><td>' + name(polynomial(product(a, b), 1, 1 + oi, fmt)) +
+          '</td><td class="sum">' + name(known(d.terms[k].bend)) + '</td></tr>';
+    });
+    const extra = (tag, text, value) => {
+      rows += '<tr class="extra"><td>' + name(tag) + '</td><td colspan="3">' + text + '</td><td class="sum">' + name(known(value)) + '</td></tr>';
+    };
+    const sub = t => '<sub>' + esc(t) + '</sub>';
+    r.elements.forEach((e, k) => {
+      const t = d.terms[k], tag = e.a + e.b;
+      if (Math.abs(t.stretch) > 1e-12) extra(tag, tr('elongazione asta') + ' ∫N′' + 'ε' + sub(tag) + ' dx', t.stretch);
+      if (Math.abs(t.curvature) > 1e-12) extra(tag, tr('curvatura impressa') + ' ∫' + mv + 'θ' + sub(tag) + ' dx', t.curvature);
+      if (Math.abs(t.axial) > 1e-12) extra(tag, tr('deformabilità assiale') + ' ∫N′N/EA dx', t.axial);
+      if (Math.abs(t.spring) > 1e-12) extra(tag, tr('molla asta') + ' W′W/k' + sub(tag), t.spring);
+    });
+    for (const p of d.supports) {
+      if (Math.abs(p.spring) > 1e-12) extra(p.node, tr('molla del vincolo') + ' ' + name(p.label) + '′' + name(p.label) + '/k', p.spring);
+      if (Math.abs(p.settle) > 1e-12) extra(p.node, tr('cedimento nodo') + ' −' + name(p.label) + '′ ' + ['u', 'v', 'φ', 'w'][p.d] + sub(p.node), p.settle);
+    }
+    rows += '<tr class="extra"><td></td><td colspan="3">' + tr('totale') + ' = ' + name(symbol) + '</td><td class="sum"><strong>' + name(known(d.value)) + '</strong></td></tr>';
+    const limits = L => '<sub>0</sub><sup>' + lengthOf(L, fmt) + '</sup>';
+    const lines = r.elements.flatMap((e, k) => {
+      const value = d.terms[k].bend;
+      if (Math.abs(value) < 1e-12) return [];
+      const p = product(d.virtual.primary.fields[k].M, r.final.fields[k].M), stiff = Math.abs(e.ei - 1) < 1e-12 ? '1/EJ' : '1/(' + fmt(e.ei) + 'EJ)';
+      return ['∫' + limits(e.L) + ' (' + polynomial(p, 1, 1 + oi, fmt) + ') ' + stiff + ' dx = [' + polynomial(primitive(p), 1, 2 + oi, fmt) + ']' +
+          limits(e.L) + ' ' + stiff + ' = ' + fmt(value) + unitOf(1, 2 + oi) + ' <span class="subtext">' + esc(e.a + e.b) + '</span>'];
+    });
+    return html + `<div class="result-card"><div class="cap">${name(symbol)} · ${esc(chosen[2])}</div><div class="big">${fmt(d.value)} <small>${
+        unitOf(1, 2 + oi)}</small></div></div>
+      <div class="scroll"><table class="quadro"><thead><tr>${heads.map(t => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+      ${lines.length ? '<details open><summary>' + tr('Sviluppi di calcolo') + '</summary><div class="formula developments">' + lines.join('<br>') + '</div></details>' : ''}
+      <p class="help">${tr('Positivo verso destra, verso l’alto o in senso antiorario. M e M′ seguono la convenzione del quadro: fibre tese a destra percorrendo l’asta dalla prima lettera.')}</p>`;
   }
 
   function render(host, model, r, ui, onChange) {
@@ -362,7 +423,8 @@ const Report = (() => {
                        ...[r.primary, ...r.service, r.final].map(s => fmt(s.vector[i]))]))}`;
     } else if (!unknowns.length) {
       body =
-          '<h3>' + tr('Struttura isostatica') + '</h3><p>' + tr('Le equazioni di equilibrio determinano tutte le reazioni e le azioni interne. La struttura principale coincide con quella finale.') + '</p>';
+          '<h3>' + tr('Struttura isostatica') + '</h3><p>' + tr('Le equazioni di equilibrio determinano tutte le reazioni e le azioni interne. La struttura principale coincide con quella finale.') + '</p>' +
+          displacementSheet(model, r, ui, fmt, plot);
     } else {
       const many = unknowns.length > 1, X = i => many ? xi(i) : 'X';
       const choices = unknowns.map((d, i) => `<li><strong>${name(X(i) + ' = ' + d.label)}</strong> · ${esc(release(d, model))}</li>`).join('');
@@ -380,7 +442,8 @@ const Report = (() => {
         <h3>${tr('Soluzione e sovrapposizione')}</h3><div class="formula">${
           r.flexibility.map((row, i) => fmt(r.delta[i]) + row.map((v, j) => (v < 0 ? ' − ' : ' + ') + fmt(Math.abs(v)) + ' ' + X(j)).join('') + ' = 0').join('<br>')}<br>${
           r.X.map((x, j) => name(X(j) + ' = ' + unknowns[j].label) + ' = ' + fmt(x) + ' ' + unknowns[j].unit).join(' · ')}</div>
-        <p>${name(tr('Per ciascuna azione S ∈ {N, T, M} il diagramma finale si ottiene da S = S_o + Σ X S_x.'))}</p>`;
+        <p>${name(tr('Per ciascuna azione S ∈ {N, T, M} il diagramma finale si ottiene da S = S_o + Σ X S_x.'))}</p>
+        ${displacementSheet(model, r, ui, fmt, plot)}`;
     }
     host.innerHTML = nav + '<div class="report-body">' + body + '</div>';
     host.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => onChange({tab: b.dataset.tab}));
@@ -388,6 +451,9 @@ const Report = (() => {
     const select = host.querySelector('#report-stage');
     if (select)
       select.onchange = () => onChange({stage: select.value});
+    const target = host.querySelector('#plv-target');
+    if (target)
+      target.onchange = () => onChange({target: target.value});
     const member = host.querySelector('#member-equations');
     if (member)
       member.onchange = () => onChange({member: Number(member.value)});
@@ -402,10 +468,11 @@ const Report = (() => {
       if (options.exploded)
         Draft.reactions(svg, model, r, endActions(r, options.state), w, h, ui.decimals);
       else
-        Draft.draw(svg, model, Draft.viewport(model.nodes, w, h, Boolean(options.schema)), {result: r, decimals: ui.decimals, ...options});
+        // A virtual system brings its own model, with the unit loads, and its own solution.
+        Draft.draw(svg, options.model || model, Draft.viewport(model.nodes, w, h, Boolean(options.schema)), {result: r, decimals: ui.decimals, ...options});
     }
   }
-  return {render, endActions, polynomial, reversed};
+  return {render, endActions, polynomial, reversed, targets};
 })();
 if (typeof module !== 'undefined')
   module.exports = Report;

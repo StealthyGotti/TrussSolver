@@ -2,17 +2,118 @@
 const Mechanics = (() => {
   const zeros = n => Array(n).fill(0);
   const finite = value => typeof value === 'number' && Number.isFinite(value);
-  const fail = message => {
-    throw new Error(message);
+  // Messages are Italian templates with {0}, {1} placeholders, translated where they are shown:
+  // the error keeps the template and its values next to the filled message.
+  const fail = (message, ...args) => {
+    const error = new Error(args.length ? message.replace(/\{(\d)\}/g, (_, i) => args[i]) : message);
+    error.template = message;
+    error.args = args;
+    throw error;
   };
-  // Restrained components of each support: 0 = H, 1 = V, 2 = W. A double pendulum (slider)
-  // blocks the rotation and one translation.
-  const supportAxes =
-      {free: [], pin: [0, 1], rollerY: [1], rollerX: [0], sliderY: [1, 2], sliderX: [0, 2], fixed: [0, 1, 2]};
+  // Restrained components of each support: 0 = H, 1 = V, 2 = W, 3 = R, the reaction of a roller on an
+  // inclined plane, normal to the plane. A double pendulum (slider) blocks the rotation and one translation,
+  // a rotation lock only the rotation: with a stiffness it is a rotational spring to the ground.
+  const supportAxes = {
+    free: [], pin: [0, 1], rollerY: [1], rollerX: [0], sliderY: [1, 2], sliderX: [0, 2], fixed: [0, 1, 2],
+    rotation: [2], roller: [3]
+  };
+  // Spring stiffness and imposed displacement of each component of a support item.
+  const springKeys = ['kx', 'ky', 'kr', 'kn'], settleKeys = ['ux', 'uy', 'ur', 'un'];
   // Free relative translation of a member end: along the member, across it or along an inclined plane.
   const slideModes = {'': () => null, axis: (c, s) => [c, s], normal: (c, s) => [-s, c], incl: () => null};
-  const axis = ['H', 'V', 'W'];
-  const unit = ['F', 'F', 'Fb'];
+  const axis = ['H', 'V', 'W', 'R'];
+  const unit = ['F', 'F', 'Fb', 'F'];
+  // Support items of a node. A node holds a list of supports, each with its own springs and settlements:
+  // {supports: [{type: 'pin'}, {type: 'rotation', kr: 3}]}. Files written before the list have one
+  // support name and its springs on the node: {support: 'pin', kx: 2}.
+  function supportsOf(n) {
+    if (Array.isArray(n.supports) && n.supports.length)
+      return n.supports.map(item => typeof item === 'string' ? {type: item} : item);
+    if (!n.support || n.support === 'free')
+      return [];
+    const item = {type: n.support};
+    for (const key of [...springKeys, ...settleKeys])
+      if (n[key] !== undefined)
+        item[key] = n[key];
+    return [item];
+  }
+  // Unit vector of a translational component in global axes, or null for the rotation.
+  function componentDirection(item, d) {
+    if (d === 2)
+      return null;
+    if (d < 2)
+      return d ? [0, 1] : [1, 0];
+    const norm = Math.hypot(item.dx, item.dy);
+    return [-item.dy / norm, item.dx / norm];
+  }
+  // Every reaction of the external supports, with the identifier used to choose it as the unknown:
+  // r/node/component for the first support of a node, r/node/component/index for the others.
+  function restraints(model) {
+    const list = [];
+    for (const [k, n] of (model.nodes || []).entries()) {
+      const items = supportsOf(n), mine = [];
+      items.forEach((item, s) => {
+        for (const d of supportAxes[item.type] || [])
+          mine.push({
+            kind: 'r', k, node: n.id, s, d, type: item.type, dir: componentDirection(item, d),
+            id: 'r/' + n.id + '/' + d + (s ? '/' + s : ''), unit: unit[d],
+            stiffness: item[springKeys[d]] || 0, moved: item[settleKeys[d]] || 0
+          });
+      });
+      // Two supports of a node with the same component letter are told apart by their position in the list.
+      for (const r of mine) {
+        const twin = mine.some(o => o !== r && axis[o.d] === axis[r.d]);
+        r.label = axis[r.d] + '_' + n.id + (twin ? ',' + (r.s + 1) : '');
+      }
+      list.push(...mine);
+    }
+    return list;
+  }
+  function checkSupports(n) {
+    const listed = Array.isArray(n.supports) && n.supports.length > 0;
+    if (n.supports !== undefined && !Array.isArray(n.supports))
+      fail('Nel nodo {0} «supports» deve essere un elenco di vincoli.', n.id);
+    if (listed && n.support !== undefined && n.support !== 'free')
+      fail('Il nodo {0} usa sia «support» sia «supports». Elenca tutti i vincoli in «supports».', n.id);
+    if (listed && [...springKeys, ...settleKeys].some(key => n[key] !== undefined && n[key] !== 0))
+      fail('Nel nodo {0} molle e cedimenti vanno scritti dentro il vincolo a cui appartengono.', n.id);
+    if (!listed && !Object.hasOwn(supportAxes, n.support ?? 'free'))
+      fail('Controlla coordinate, vincoli e carichi nodali.');
+    const items = supportsOf(n);
+    if (items.length > 6)
+      fail('Il nodo {0} ha troppi vincoli: al massimo 6.', n.id);
+    const rigid = [];
+    let locks = 0;
+    for (const item of items) {
+      if (!item || !Object.hasOwn(supportAxes, item.type))
+        fail('Il nodo {0} ha un vincolo di tipo sconosciuto.', n.id);
+      const axes = supportAxes[item.type];
+      if (item.type === 'roller') {
+        const norm = Math.hypot(item.dx, item.dy);
+        if (!finite(item.dx) || !finite(item.dy) || !(norm > 1e-9))
+          fail('Il carrello inclinato del nodo {0} richiede la direzione del piano (dx, dy) non nulla.', n.id);
+      }
+      for (let d = 0; d < 4; d++) {
+        const k = item[springKeys[d]] ?? 0, u = item[settleKeys[d]] ?? 0;
+        if (!finite(k) || k < 0)
+          fail('Le molle dei vincoli richiedono rigidezze positive. Il valore 0 indica un vincolo rigido.');
+        if (!finite(u) || (u && !axes.includes(d)))
+          fail('Un cedimento si assegna solo lungo una componente vincolata del nodo.');
+        if (k && !axes.includes(d))
+          fail('Nel nodo {0} una molla è assegnata a una componente che il vincolo non blocca.', n.id);
+        if (axes.includes(d) && !k) {
+          if (d === 2)
+            locks++;
+          else
+            rigid.push(componentDirection(item, d));
+        }
+      }
+    }
+    // Rigid restraints that block the same motion twice leave a reaction that no deformation can determine.
+    const parallel = rigid.some((a, p) => rigid.some((b, q) => q > p && Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-9));
+    if (locks > 1 || rigid.length > 2 || parallel)
+      fail('Il nodo {0} ha vincoli rigidi ridondanti che bloccano due volte lo stesso spostamento. Elimina un vincolo o rendilo elastico.', n.id);
+  }
   function geometry(model) {
     const {nodes, members} = model;
     if (!Array.isArray(nodes) || !Array.isArray(members) || !members.length)
@@ -23,13 +124,9 @@ const Mechanics = (() => {
     for (const [i, n] of nodes.entries()) {
       if (typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,14}$/.test(n.id) || indices.has(n.id))
         fail('Gli identificativi dei nodi devono essere univoci e alfanumerici.');
-      if (![n.x, n.y, n.fx, n.fy, n.m].every(finite) || !Object.hasOwn(supportAxes, n.support))
+      if (![n.x, n.y, n.fx, n.fy, n.m].every(finite))
         fail('Controlla coordinate, vincoli e carichi nodali.');
-      if (![n.kx, n.ky, n.kr].every(k => k === undefined || (finite(k) && k >= 0)))
-        fail('Le molle dei vincoli richiedono rigidezze positive. Il valore 0 indica un vincolo rigido.');
-      const settled = [n.ux, n.uy, n.ur].map(u => u ?? 0);
-      if (!settled.every(finite) || settled.some((u, d) => u && !supportAxes[n.support].includes(d)))
-        fail('Un cedimento si assegna solo lungo una componente vincolata del nodo.');
+      checkSupports(n);
       indices.set(n.id, i);
     }
     const pairs = new Set();
@@ -190,7 +287,7 @@ const Mechanics = (() => {
       loads[3 * j] += c * px * L + s * v;
       loads[3 * j + 1] += s * px * L - c * v;
     }
-    const floating = nodes.every(n => n.support === 'free');
+    const supports = restraints(model), floating = !supports.length;
     let gauge;
     if (floating) {
       // Remove only the three rigid-body modes. Artificial reactions must vanish.
@@ -202,18 +299,24 @@ const Mechanics = (() => {
       });
       gauge = [[0, 0], [0, 1], [far, Math.abs(nodes[far].x - a.x) > Math.abs(nodes[far].y - a.y) ? 1 : 0]];
     }
-    function reaction(i, d, artificial) {
-      const name = axis[d] + '_' + nodes[i].id;
-      entry(
-          {kind: 'r', k: i, d, id: 'r/' + nodes[i].id + '/' + d, label: name, unit: unit[d], artificial},
-          [[3 * i + d, -1]]);
+    // A reaction acts on its node along the restrained direction, or as a couple.
+    for (const r of supports) {
+      const row = 3 * r.k;
+      entry({...r, artificial: false},
+            r.d === 2 ? [[row + 2, -1]] : [[row, -r.dir[0]], [row + 1, -r.dir[1]]].filter(([, v]) => v));
     }
-    nodes.forEach((n, i) => supportAxes[n.support].forEach(d => reaction(i, d, false)));
     for (const [i, d] of gauge || [])
-      reaction(i, d, true);
-    const requested = model.release || '';
-    if (requested && !descriptors.some(v => v.id === requested && !v.artificial))
+      entry({kind: 'r', k: i, node: nodes[i].id, s: -1, d, dir: d === 2 ? null : d ? [0, 1] : [1, 0],
+             id: 'r/' + nodes[i].id + '/' + d, label: axis[d] + '_' + nodes[i].id, unit: unit[d], artificial: true,
+             stiffness: 0, moved: 0}, [[3 * i + d, -1]]);
+    // The unknown is chosen by its identifier, such as A/E/mi or r/G/1, or by its label, such as W_AE or V_G.
+    const chosen = model.release ?
+        descriptors.find(v => !v.artificial && v.id === model.release) ||
+            descriptors.find(v => !v.artificial && v.label === model.release) :
+        null;
+    if (model.release && !chosen)
       fail('Il rilascio scelto non appartiene più al modello.');
+    const requested = chosen ? chosen.id : '';
     const priority = v => v.artificial ? -1 : v.id === requested ? 3 : v.kind === 'r' ? 2 : 0;
     descriptors.sort((a, b) => priority(a) - priority(b));
     for (const d of descriptors) {
@@ -288,11 +391,11 @@ const Mechanics = (() => {
       return descriptors.flatMap((d, j) => {
         if (d.kind !== 'r' || d.artificial)
           return [];
-        const n = nodes[d.k], k = [n.kx, n.ky, n.kr][d.d] || 0, moved = [n.ux, n.uy, n.ur][d.d] || 0;
+        const {stiffness: k, moved} = d;
         if (!k && !moved)
           return [];
         const spring = k ? u.vector[j] * v.vector[j] / k : 0, settle = initial ? -u.vector[j] * moved : 0;
-        return [{label: d.label, node: n.id, stiffness: k, moved, spring, settle, total: spring + settle}];
+        return [{label: d.label, node: d.node, d: d.d, stiffness: k, moved, spring, settle, total: spring + settle}];
       });
     }
     const sum = terms => terms.reduce((s, t) => s + t.total, 0);
@@ -326,8 +429,139 @@ const Mechanics = (() => {
       support0,
       supportX,
       X,
-      floating
+      floating,
+      release: requested
     };
+  }
+  // Generalized displacement by the principle of virtual work. The virtual system is a set of unit loads
+  // on the released (isostatic) structure of the solution, which the reduction theorem allows:
+  //   Σ P'·δ = Σ ∫ M'M/EJ + N'N/EA + N'ε + M'θ + Σ W'W/k (member springs) + Σ R'R/k − Σ R'ū (supports).
+  // request.loads lists the virtual loads: {node, fx, fy, m} on a node, or {member: 'A/B', end: 'A', fx, fy, m}
+  // on one end of a beam, on the member side of its connection. A unit force gives a translation in Fb³/EJ,
+  // a unit couple a rotation in Fb²/EJ; opposite pairs give relative displacements.
+  function displacement(model, request, result = solve(model)) {
+    const loads = request && Array.isArray(request.loads) ? request.loads : [];
+    if (!loads.length)
+      fail('Lo spostamento richiede almeno un carico virtuale unitario.');
+    const forces = loads.some(l => l.fx || l.fy), couples = loads.some(l => l.m);
+    if (forces === couples)
+      fail('Un carico virtuale usa solo forze, per una traslazione, o solo coppie, per una rotazione.');
+    // The same structure with every given action removed and the unit loads in their place.
+    const virtual = JSON.parse(JSON.stringify(model));
+    for (const n of virtual.nodes) {
+      Object.assign(n, {fx: 0, fy: 0, m: 0});
+      if (Array.isArray(n.supports))
+        n.supports = n.supports.map(item => {
+          const plain = typeof item === 'string' ? {type: item} : {...item};
+          settleKeys.forEach(key => delete plain[key]);
+          return plain;
+        });
+      settleKeys.forEach(key => delete n[key]);
+    }
+    for (const e of virtual.members)
+      Object.assign(e, {qx: 0, qy: 0, eps: 0, kappa: 0, fxI: 0, fyI: 0, mI: 0, fxJ: 0, fyJ: 0, mJ: 0});
+    for (const l of loads) {
+      const values = [l.fx || 0, l.fy || 0, l.m || 0];
+      if (!values.every(finite))
+        fail('Controlla i valori del carico virtuale.');
+      if (l.member !== undefined) {
+        const [a, b] = String(l.member).split('/');
+        const e = virtual.members.find(m => (m.a === a && m.b === b) || (m.a === b && m.b === a));
+        if (!e)
+          fail('Il carico virtuale cita l’asta {0}, che non esiste.', l.member);
+        if (e.type === 'bar')
+          fail('Il carico virtuale su un estremo si assegna a una trave, non alla biella {0}.', l.member);
+        const end = l.end === e.a ? 'I' : l.end === e.b ? 'J' : '';
+        if (!end)
+          fail('L’estremo del carico virtuale sull’asta {0} deve essere uno dei suoi nodi.', l.member);
+        ['fx', 'fy', 'm'].forEach((key, d) => {
+          e[key + end] += values[d];
+        });
+      } else {
+        const n = virtual.nodes.find(v => v.id === l.node);
+        if (!n)
+          fail('Il carico virtuale cita il nodo {0}, che non esiste.', l.node);
+        n.fx += values[0];
+        n.fy += values[1];
+        n.m += values[2];
+      }
+    }
+    // The released structure of the solution: its unknowns are kept to zero.
+    virtual.release = result.release || model.release || '';
+    let unit;
+    try {
+      unit = solve(virtual);
+    } catch (error) {
+      if (/autoequilibrati/.test(error.message))
+        fail('Sul corpo libero lo spostamento assoluto non è definito: usa carichi virtuali autoequilibrati, come una rotazione relativa.');
+      throw error;
+    }
+    const ids = list => list.map(j => list === result.free ? result.descriptors[j].id : unit.descriptors[j].id).join();
+    if (ids(unit.free) !== ids(result.free))
+      fail('Il sistema virtuale non coincide con la struttura rilasciata. Scegli l’incognita iperstatica e riprova.');
+    const u = unit.primary, v = result.final;
+    const terms = result.elements.map((e, k) => {
+      const a = u.fields[k], b = v.fields[k];
+      const bend = integral(a.M, b.M, e.L) / e.ei;
+      const axial = model.axial ? integral(a.N, b.N, e.L) / e.ea : 0;
+      const stretch = integral(a.N, [e.eps], e.L), curvature = integral(a.M, [e.kappa], e.L);
+      let spring = 0;
+      if (e.springI)
+        spring += u.end[k].mi * v.end[k].mi / e.springI;
+      if (e.springJ)
+        spring += u.end[k].mj * v.end[k].mj / e.springJ;
+      return {member: e.key, bend, axial, stretch, curvature, spring, total: bend + axial + stretch + curvature + spring};
+    });
+    const supports = result.descriptors.flatMap((d, j) => {
+      if (d.kind !== 'r' || d.artificial || (!d.stiffness && !d.moved))
+        return [];
+      const spring = d.stiffness ? u.vector[j] * v.vector[j] / d.stiffness : 0, settle = -u.vector[j] * d.moved;
+      return [{label: d.label, node: d.node, d: d.d, stiffness: d.stiffness, moved: d.moved, virtual: u.vector[j], real: v.vector[j],
+               spring, settle, total: spring + settle}];
+    });
+    const value = [...terms, ...supports].reduce((sum, t) => sum + t.total, 0);
+    return {
+      name: request.name || '', loads, kind: forces ? 'translation' : 'rotation', unit: forces ? 'Fb³/EJ' : 'Fb²/EJ',
+      value, terms, supports, virtual: unit, model: virtual
+    };
+  }
+  // Displacements named as on the exam sheets, each with its unit loads: u_C, v_C and φ_C for node C,
+  // φ_AB for the end A of member AB (as W_AB is the couple there) and Δφ_AB for the rotation of that end
+  // relative to its node, across a hinge.
+  function displacementTargets(model) {
+    const list = [];
+    for (const n of model.nodes || []) {
+      const id = n.id;
+      list.push({key: 'n/' + id + '/x', symbol: 'u_' + id, kind: 'u', node: id, loads: [{node: id, fx: 1}]},
+                {key: 'n/' + id + '/y', symbol: 'v_' + id, kind: 'v', node: id, loads: [{node: id, fy: 1}]},
+                {key: 'n/' + id + '/r', symbol: 'φ_' + id, kind: 'φ', node: id, loads: [{node: id, m: 1}]});
+    }
+    for (const e of model.members || []) {
+      if (e.type === 'bar')
+        continue;
+      const member = e.a + '/' + e.b;
+      for (const [at, other, hinge] of [[e.a, e.b, e.hi], [e.b, e.a, e.hj]]) {
+        list.push({key: 'e/' + member + '/' + at, symbol: 'φ_' + at + other, kind: 'end', member, end: at, loads: [{member, end: at, m: 1}]});
+        if (hinge)
+          list.push({key: 'h/' + member + '/' + at, symbol: 'Δφ_' + at + other, kind: 'relative', member, end: at,
+                     loads: [{member, end: at, m: 1}, {node: at, m: -1}]});
+      }
+    }
+    return list;
+  }
+  // Forces and couple that each member end receives from its node, in global axes: h, v and w.
+  function endActions(r, state) {
+    return r.elements.map((e, k) => {
+      const f = state.fields[k], real = !r.service.includes(state);
+      return [0, 1].map(end => {
+        const x = end ? e.L : 0, sign = end ? 1 : -1, load = real ? e.endLoads[end] : [0, 0, 0];
+        const n = evaluate(f.N, x), t = evaluate(f.T, x), m = evaluate(f.M, x);
+        return {
+          member: k, end, from: end ? e.b : e.a, to: end ? e.a : e.b,
+          h: sign * (n * e.c + t * e.s) - load[0], v: sign * (n * e.s - t * e.c) - load[1], w: sign * m - load[2]
+        };
+      });
+    });
   }
   // World unit vector along which end 0 or 1 of a model member slides, for a member directed along (c, s).
   function slideDirection(member, end, c, s) {
@@ -340,7 +574,7 @@ const Mechanics = (() => {
     const norm = Math.hypot(dx, dy);
     return finite(norm) && norm > 1e-9 ? [dx / norm, dy / norm] : null;
   }
-  return {solve, evaluate, integral, supportAxes, slideDirection};
+  return {solve, evaluate, integral, supportAxes, springKeys, settleKeys, supportsOf, restraints, endActions, displacement, displacementTargets, slideDirection};
 })();
 if (typeof module !== 'undefined')
   module.exports = Mechanics;

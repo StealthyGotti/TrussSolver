@@ -129,3 +129,5 @@ const NumericDisplay = (() => {
     get locale() { return locale; }
   };
 })();
+if (typeof module !== 'undefined')
+  module.exports = NumericDisplay;

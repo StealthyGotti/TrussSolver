@@ -75,7 +75,7 @@ test('Biella termica bloccata e lavoro assiale', () => {
 });
 test('Trave doppiamente incastrata, tre compatibilità accoppiate', () => {
   const m = loadedBeam('fixed');
-  m.nodes[1].support = 'fixed';
+  m.nodes[1].supports = ['fixed'];
   m.axial = true;
   const r = solve(m);
   assert.equal(r.X.length, 3);
@@ -102,7 +102,7 @@ test('Asta inclinata con carichi distribuiti globali', () => {
 });
 test('Curvatura impressa costante tra due incastri', () => {
   const m = loadedBeam('fixed');
-  m.nodes[1].support = 'fixed';
+  m.nodes[1].supports = ['fixed'];
   m.axial = true;
   Object.assign(m.members[0], {qy: 0, kappa: .001});
   const r = solve(m);
@@ -111,7 +111,7 @@ test('Curvatura impressa costante tra due incastri', () => {
 });
 test('Riconosce meccanismi, carichi sbilanciati e rilasci inammissibili', () => {
   const m = loadedBeam('pin');
-  m.nodes[1].support = 'free';
+  m.nodes[1].supports = [];
   assert.throws(() => solve(m), /labile/);
   const closed = copy(exam);
   closed.nodes[0].fx = 0;
@@ -224,7 +224,7 @@ test('Doppio pendolo esterno: blocca rotazione e una traslazione', () => {
 });
 test('Molla traslazionale sotto il carrello di una mensola puntellata', () => {
   const q = 3, L = 4, k = 5 / 7, m = span({qy: -q}, 'fixed', 'rollerY');
-  m.nodes[1].ky = k;
+  m.nodes[1].supports[0].ky = k;
   m.release = 'r/B/1';
   const r = solve(m), X = q * L ** 4 / 8 / (L ** 3 / 3 + 1 / k);
   near(r.delta[0], -q * L ** 4 / 8);
@@ -237,14 +237,14 @@ test('Molla traslazionale sotto il carrello di una mensola puntellata', () => {
   near(value(other, 'r/B/1'), X);
   assert.ok(Math.abs(other.support0[0][0].spring) > 0);
   // A stiff spring tends to the rigid roller, a soft one to the cantilever.
-  m.nodes[1].ky = 1e9;
+  m.nodes[1].supports[0].ky = 1e9;
   near(value(solve(m), 'r/B/1'), 3 * q * L / 8 * (1 - 3 / (1e9 * L ** 3 + 3)));
-  m.nodes[1].ky = -1;
+  m.nodes[1].supports[0].ky = -1;
   assert.throws(() => solve(m), /molle dei vincoli/);
 });
 test('Cedimento imposto al carrello di una mensola puntellata', () => {
   const L = 4, drop = 2, m = span({}, 'fixed', 'rollerY');
-  m.nodes[1].uy = -drop;
+  m.nodes[1].supports[0].uy = -drop;
   m.release = 'r/B/1';
   const r = solve(m);
   near(r.delta[0], drop);
@@ -259,9 +259,9 @@ test('Cedimento imposto al carrello di una mensola puntellata', () => {
   near(other.support0[0][0].settle, -drop / L);
   // A rotation imposed at the clamp, and a settlement along a free component.
   const turned = span({}, 'fixed', 'rollerY');
-  turned.nodes[0].ur = 1 / 2;
+  turned.nodes[0].supports[0].ur = 1 / 2;
   near(evaluate(solve(turned).final.fields[0].M, 0), -3 / (2 * L));
-  m.nodes[1].ux = 1;
+  m.nodes[1].supports[0].ux = 1;
   assert.throws(() => solve(m), /cedimento/);
 });
 

@@ -678,3 +678,26 @@ select.language {
   .brand svg { display: none; }
   .brand { font-size: 18px; }
 }
+
+/* Several external supports on one node: one card each. */
+.support-item {
+  border: 1px solid #d5e2dc;
+  border-radius: 6px;
+  padding: 8px 9px 6px;
+  margin: 6px 0;
+  background: #fbfdfb;
+}
+.support-item details { margin-top: 6px; }
+.link-button {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: #964128;
+  font-size: 12px;
+  cursor: pointer;
+}
+.add-support { margin: 4px 0 10px; font-size: 12px; }
+#apply-json { margin-top: 6px; }
+.json-errors { color: #964128; font-size: 12px; }
+.json-errors ul { margin: 6px 0 0; padding-left: 18px; }
+.json-errors code { font: 600 11px var(--mono); }

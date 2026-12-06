@@ -29,14 +29,16 @@
   const fmt = value => ui.decimals ? NumericDisplay.decimal(value) : NumericDisplay.fraction(value);
   let pointer = null;
   let fitNeeded = true;
+  // Types of the external supports of a node. A node may hold several of them.
   const supports = {
-    free: 'Libero',
     pin: 'Cerniera a terra',
     rollerY: 'Carrello · reazione verticale',
     rollerX: 'Carrello · reazione orizzontale',
     sliderY: 'Doppio pendolo · scorre in orizzontale',
     sliderX: 'Doppio pendolo · scorre in verticale',
-    fixed: 'Incastro'
+    fixed: 'Incastro',
+    rotation: 'Blocco della rotazione · molla rotazionale a terra',
+    roller: 'Carrello su piano inclinato'
   };
   // Connection of a beam end to its node: [couple released, sliding mode].
   const connections = {
@@ -94,7 +96,8 @@
     try {
       result = Mechanics.solve(model);
     } catch (err) {
-      problem = err.message;
+      // The template stays untranslated, so that a change of language translates the message too.
+      problem = {template: err.template || err.message, args: err.args || []};
     }
     render();
   }
@@ -119,9 +122,8 @@
   }
   function releaseList() {
     const items = [['', tr('Automatica')]];
-    for (const n of model.nodes)
-      Mechanics.supportAxes[n.support].forEach(
-          d => items.push(['r/' + n.id + '/' + d, ['H', 'V', 'W'][d] + '_' + n.id + tr(' · reazione in {0}', n.id)]));
+    for (const r of Mechanics.restraints(model))
+      items.push([r.id, r.label + tr(' · reazione in {0}', r.node)]);
     for (const e of model.members) {
       const id = e.a + '/' + e.b + '/', tag = e.a + '–' + e.b;
       items.push([id + 'n', 'N_' + e.a + e.b + tr(' · sforzo normale di {0}', tag)]);
@@ -132,21 +134,34 @@
     }
     return items;
   }
-  // Elastic stiffness of each restrained component of a support.
-  function supportDetails(n) {
-    const axes = Mechanics.supportAxes[n.support];
-    if (!axes.length)
-      return '';
-    const springs = [['kx', tr('k orizzontale [EJ/b³]')], ['ky', tr('k verticale [EJ/b³]')], ['kr', tr('k rotazionale [EJ/b]')]];
-    const moves = [['ux', tr('u orizzontale [Fb³/EJ]')], ['uy', tr('v verticale [Fb³/EJ]')], ['ur', tr('φ rotazione ↺ [Fb²/EJ]')]];
-    return '<details' + (axes.some(d => n[springs[d][0]] || n[moves[d][0]]) ? ' open' : '') +
-        '><summary>' + tr('Molle e cedimenti del vincolo') + '</summary><p class="help">' +
-        tr('Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.') + '</p><div class="props">' +
-        axes.map(d => field(springs[d][0], springs[d][1], n[springs[d][0]] || 0)).join('') +
-        '</div><p class="help">' + tr('Spostamento imposto al vincolo, positivo verso destra, verso l’alto o in senso antiorario.') +
-        '</p><div class="props">' +
-        axes.map(d => field(moves[d][0], moves[d][1], n[moves[d][0]] || 0)).join('') + '</div></details>';
+  // External supports of a node, one card each: type, plane of an inclined roller, springs and settlements.
+  const springTitles = ['k orizzontale [EJ/b³]', 'k verticale [EJ/b³]', 'k rotazionale [EJ/b]', 'k normale al piano [EJ/b³]'];
+  const moveTitles = ['u orizzontale [Fb³/EJ]', 'v verticale [Fb³/EJ]', 'φ rotazione ↺ [Fb²/EJ]', 'w normale al piano [Fb³/EJ]'];
+  function supportField(s, key, title, value) {
+    const shown = ui.decimals ? NumericDisplay.plain(value) : NumericDisplay.inputFraction(value);
+    return `<label>${title}<input type="text" data-numeric data-support="${s}" data-support-prop="${key}" value="${esc(shown)}" required></label>`;
   }
+  function supportsEditor(n) {
+    const items = Mechanics.supportsOf(n);
+    let html = items.length ? '' : '<p class="help">' + tr('Nodo libero: nessun vincolo esterno.') + '</p>';
+    items.forEach((item, s) => {
+      const axes = Mechanics.supportAxes[item.type] || [];
+      html += `<div class="support-item" data-support-card="${s}"><label class="full-field">${tr('Vincolo {0}', s + 1)}<select data-support="${s}" data-support-prop="type">${
+        options(Object.entries(supports).map(([k, v]) => [k, tr(v)]), item.type)}</select></label>`;
+      if (item.type === 'roller')
+        html += '<div class="props">' + supportField(s, 'dx', tr('Piano · Δx'), item.dx) + supportField(s, 'dy', 'Δy', item.dy) + '</div>';
+      const keys = d => [Mechanics.springKeys[d], Mechanics.settleKeys[d]];
+      html += '<details' + (axes.some(d => keys(d).some(k => item[k])) ? ' open' : '') + '><summary>' + tr('Molle e cedimenti del vincolo') +
+          '</summary><p class="help">' + tr('Rigidezza della molla interposta fra nodo e terreno. Il valore 0 indica un vincolo rigido.') +
+          '</p><div class="props">' + axes.map(d => supportField(s, Mechanics.springKeys[d], tr(springTitles[d]), item[Mechanics.springKeys[d]] || 0)).join('') +
+          '</div><p class="help">' + tr('Spostamento imposto al vincolo, positivo verso destra, verso l’alto o in senso antiorario.') +
+          '</p><div class="props">' + axes.map(d => supportField(s, Mechanics.settleKeys[d], tr(moveTitles[d]), item[Mechanics.settleKeys[d]] || 0)).join('') +
+          `</div></details><button class="link-button" data-support-remove="${s}">${tr('Rimuovi vincolo')}</button></div>`;
+    });
+    return html + `<button id="add-support" class="add-support">${tr('＋ Aggiungi vincolo')}</button>`;
+  }
+  // Text of the model for the JSON box: the same document that Save writes.
+  const modelText = () => JSON.stringify({...model, grid: step}, null, 1);
   // Section check of the exam sheets: reference values, beam, node, width profile and point *.
   function sectionDetails() {
     const s = model.section, ref = model.ref || {b: 1000, F: 1000};
@@ -203,6 +218,55 @@
       change(() => { model.section.profile = profile; });
     };
   }
+  function supportHandlers(n) {
+    const list = () => {
+      if (!Array.isArray(n.supports)) n.supports = Mechanics.supportsOf(n);
+      delete n.support;
+      return n.supports;
+    };
+    const keepRelease = () => {
+      if (!releaseList().some(([v]) => v === model.release)) model.release = '';
+    };
+    document.querySelectorAll('[data-support-prop]').forEach(input => input.onchange = () => {
+      const s = +input.dataset.support, key = input.dataset.supportProp;
+      if (key === 'type') {
+        change(() => {
+          const item = list()[s], axes = Mechanics.supportAxes[input.value];
+          item.type = input.value;
+          // Springs and settlements stay only on the components that the new support restrains.
+          [...Mechanics.springKeys, ...Mechanics.settleKeys].forEach((k, i) => {
+            if (!axes.includes(i % 4)) delete item[k];
+          });
+          if (item.type === 'roller' && !(Number.isFinite(item.dx) && Number.isFinite(item.dy))) Object.assign(item, {dx: 1, dy: 1});
+          if (item.type !== 'roller') { delete item.dx; delete item.dy; }
+          keepRelease();
+        });
+        return;
+      }
+      const value = NumericDisplay.parse(input.value);
+      if (!Number.isFinite(value) || (Mechanics.springKeys.includes(key) && value < 0)) {
+        input.setCustomValidity(tr('Inserisci un decimale o una frazione valida. EA ed EJ devono essere positivi e le molle hanno rigidezza positiva o nulla.'));
+        input.reportValidity();
+        input.oninput = () => input.setCustomValidity('');
+        return;
+      }
+      change(() => {
+        const item = list()[s];
+        if (value || key === 'dx' || key === 'dy') item[key] = value;
+        else delete item[key];
+      });
+    });
+    document.querySelectorAll('[data-support-remove]').forEach(button => button.onclick = () => change(() => {
+      list().splice(+button.dataset.supportRemove, 1);
+      keepRelease();
+    }));
+    if ($('#add-support'))
+      $('#add-support').onclick = () => change(() => {
+        // The first support is a pinned one; a further one most often adds a rotational spring.
+        list().push({type: list().length ? 'rotation' : 'pin'});
+        keepRelease();
+      });
+  }
   function inspector() {
     const o = obj(), isNode = selection[0] === 'n', isEdge = selection[0] === 'e';
     const choices = [
@@ -215,8 +279,7 @@
       html += '<span class="cap">' + tr('Nome') + '</span><label class="full-field">' + tr('Lettera del nodo sulla traccia') +
           '<input id="node-name" maxlength="14" autocomplete="off" value="' +
           esc(o.id) + '"></label><span class="cap">' + tr('Geometria') + '</span><div class="props">' + field('x', 'x [b]', o.x) +
-          field('y', 'y [b]', o.y) + '</div><span class="cap">' + tr('Vincolo esterno') + '</span>' +
-          select('support', tr('Tipo di appoggio'), Object.entries(supports).map(([k, v]) => [k, tr(v)]), o.support) + supportDetails(o) +
+          field('y', 'y [b]', o.y) + '</div><span class="cap">' + tr('Vincoli esterni') + '</span>' + supportsEditor(o) +
           '<span class="cap">' + tr('Carichi nodali') + '</span><div class="props">' + field('fx', 'H [F]', o.fx) +
           field('fy', 'V [F]', o.fy) + field('m', tr('Coppia W ↺ [Fb]'), o.m) + '</div>';
     } else if (isEdge) {
@@ -264,7 +327,7 @@
           '</div></details>';
     } else {
       if (typeof model.note === 'string') html += '<p class="help">' + esc(tr(model.note)) + '</p>';
-      const restraint = model.nodes.filter(n => n.support !== 'free').length;
+      const restraint = model.nodes.reduce((sum, n) => sum + Mechanics.supportsOf(n).length, 0);
       html +=
           `<div class="setting"><span>${tr('Schema')}</span><strong>${tr('Telaio piano')}</strong></div><div class="setting"><span>${tr('Vincoli esterni')}</span><strong>${
               restraint}</strong></div><div class="setting"><span>${tr('Unità')}</span><strong>F · b · EJ</strong></div><span class="cap">${tr('Metodo delle forze')}</span>` +
@@ -272,7 +335,11 @@
           check('axial', tr('Includi la deformabilità assiale'), model.axial) + sectionDetails() +
           `<details class="model-opts"><summary>${tr('Impostazioni del disegno')}</summary><div class="props"><label class="span2">${tr('Nome del modello')}<input id="rename" maxlength="70" value="${
               esc(tr(model.title))}"></label><label>${tr('Passo griglia [b]')}<select id="grid">${
-              options([.1, .25, .5, 1, 2].map(n => [n, fmt(n)]), step)}</select></label></div></details>`;
+              options([.1, .25, .5, 1, 2].map(n => [n, fmt(n)]), step)}</select></label></div></details>` +
+          `<details class="model-opts" id="json-panel"><summary>${tr('Modello JSON')}</summary><p class="help">${
+              tr('Incolla o modifica il modello e premi Applica. Gli assistenti AI possono usare window.TrussSolver: TrussSolver.help() spiega il formato.')}</p>` +
+          `<textarea id="model-json" rows="12" spellcheck="false" aria-label="${tr('Modello JSON')}">${esc(modelText())}</textarea>` +
+          `<button id="apply-json">${tr('Applica JSON')}</button><div id="json-errors" class="json-errors" role="alert"></div></details>`;
     }
     if (selection)
       html += '<button class="delete" id="remove">' + (isNode ? tr('Elimina nodo') : tr('Elimina asta')) + '</button>';
@@ -319,12 +386,6 @@
           o.springI = 0;
         if (key === 'hj' && value)
           o.springJ = 0;
-        if (key === 'support')
-          // A settlement needs a restrained component.
-          ['ux', 'uy', 'ur'].forEach((u, d) => {
-            if (!Mechanics.supportAxes[value].includes(d))
-              o[u] = 0;
-          });
         if (key === 'type' && value === 'bar')
           Object.assign(o, {qx: 0, qy: 0, kappa: 0, hi: false, hj: false, springI: 0, springJ: 0, slideI: '', slideJ: '',
                             ...Object.fromEntries(endLoadKeys.map(k => [k, 0]))});
@@ -333,6 +394,14 @@
       }, key === 'x' || key === 'y');
     });
     sectionHandlers();
+    if (isNode) supportHandlers(o);
+    if ($('#apply-json'))
+      $('#apply-json').onclick = () => {
+        const answer = applyModel($('#model-json').value);
+        if ($('#json-panel')) $('#json-panel').open = true;
+        if (!answer.ok)
+          $('#json-errors').innerHTML = '<ul>' + answer.errors.map(e => '<li><code>' + esc(e.path || 'model') + '</code> ' + esc(e.message) + '</li>').join('') + '</ul>';
+      };
     if ($('#node-name'))
       $('#node-name').onchange = e => {
         const input = e.target, name = input.value.trim(), trial = clone(model);
@@ -442,7 +511,7 @@
       });
     else
       $('#analysis').innerHTML = '<div class="note ' + (problem ? 'error-box' : '') + '">' +
-          esc(problem ? tr(problem) : tr('Premi Calcola per ottenere i diagrammi e lo svolgimento del modello corrente.')) +
+          esc(problem ? tr(problem.template, ...problem.args) : tr('Premi Calcola per ottenere i diagrammi e lo svolgimento del modello corrente.')) +
           '</div>';
   }
   function render() {
@@ -580,7 +649,7 @@
   };
   $('#save').onclick = () => {
     const url = URL.createObjectURL(
-        new Blob([JSON.stringify({version: 2, model: {...model, grid: step}}, null, 2)], {type: 'application/json'}));
+        new Blob([JSON.stringify(TrussAPI.toFile({...model, grid: step}), null, 2)], {type: 'application/json'}));
     const a = document.createElement('a');
     a.href = url;
     a.download = (model.title.replace(/[^\p{L}\p{N}_-]/gu, '_') || 'struttura') + '.json';
@@ -595,48 +664,13 @@
     try {
       if (f.size > 1000000)
         throw Error();
-      const doc = JSON.parse(await f.text()), m = doc.model;
-      if (![1, 2].includes(doc.version) || !m || typeof m.title !== 'string' || typeof m.axial !== 'boolean' ||
-          typeof m.release !== 'string' || !Array.isArray(m.nodes) || !Array.isArray(m.members) ||
-          m.nodes.length > 120 || m.members.length > 200)
-        throw Error();
-      const ids = new Set();
-      for (const n of m.nodes) {
-        if (!n || typeof n.id !== 'string' || !/^[A-Za-z0-9_-]{1,14}$/.test(n.id) || ids.has(n.id) ||
-            !Object.hasOwn(supports, n.support) || ![n.x, n.y, n.fx, n.fy, n.m].every(Number.isFinite) ||
-            ![n.kx, n.ky, n.kr].every(k => k === undefined || (Number.isFinite(k) && k >= 0)) ||
-            ![n.ux, n.uy, n.ur].every(u => u === undefined || Number.isFinite(u)))
-          throw Error();
-        ids.add(n.id);
-      }
-      for (const a of m.members)
-        if (!a || !ids.has(a.a) || !ids.has(a.b) || a.a === a.b || !['beam', 'bar'].includes(a.type) ||
-            typeof a.hi !== 'boolean' || typeof a.hj !== 'boolean' ||
-            ![a.ei, a.ea, a.qx, a.qy, a.eps, a.kappa].every(Number.isFinite))
-          throw Error();
-      for (const a of m.members) {
-        if (a.fiberSide === undefined) a.fiberSide = 'right';
-        if (!['left','right'].includes(a.fiberSide)) throw Error();
-        if (!endLoadKeys.every(k => a[k] === undefined || Number.isFinite(a[k]))) throw Error();
-        for (const end of ['I', 'J']) {
-          const mode = a['slide' + end];
-          if (![undefined, '', 'axis', 'normal', 'incl'].includes(mode)) throw Error();
-          if (mode === 'incl' && ![a['slide' + end + 'dx'], a['slide' + end + 'dy']].every(Number.isFinite)) throw Error();
-        }
-      }
-      // Version 1 files were written in kN and m: read them with F = 1 kN, b = 1 m and EJ = 1 kN·m².
-      if (doc.version === 1) {
-        delete m.exercise;
-        m.ref = {b: 1000, F: 1000};
-      }
-      if (m.ref !== undefined && !(m.ref && [m.ref.b, m.ref.F].every(v => Number.isFinite(v) && v > 0))) throw Error();
-      if (m.grid !== undefined && !(Number.isFinite(m.grid) && m.grid > 0)) throw Error();
-      if (m.section !== undefined && !(m.section && [m.section.from, m.section.to, m.section.at].every(v => typeof v === 'string') &&
-          Number.isFinite(m.section.cut) && CrossSection.valid(m.section.profile))) throw Error();
+      const answer = TrussAPI.normalize(await f.text());
+      if (!answer.ok) throw Error(answer.errors.map(e => (e.path ? e.path + ': ' : '') + e.message).join(' · '));
+      const m = answer.model;
       load(m);
-    } catch {
+    } catch (err) {
       $('#hint').textContent =
-          tr('Impossibile aprire il file. Seleziona un modello JSON salvato da TrussSolver.');
+          tr('Impossibile aprire il file. Seleziona un modello JSON salvato da TrussSolver.') + (err.message ? ' ' + err.message : '');
     }
     e.target.value = '';
   };
@@ -655,6 +689,44 @@
       render();
     }
   });
+  // Loads a model given as an object, a saved file or JSON text, after the checks of TrussAPI.
+  // Returns the same answer as TrussAPI.solve: the editor shows the model and its results.
+  function applyModel(input) {
+    const checked = TrussAPI.normalize(input);
+    if (!checked.ok) return checked;
+    load(checked.model);
+    return TrussAPI.solve(checked.model);
+  }
+  // Control of the live editor for scripts and AI agents (Claude in Chrome, the console):
+  // TrussSolver.help() describes the model, setModel() draws and solves it in one call.
+  window.TrussAPI = TrussAPI;
+  window.TrussSolver = {
+    version: TrussAPI.VERSION,
+    help: TrussAPI.help,
+    // The model shown in the editor, in the format of setModel.
+    getModel: () => clone({...model, grid: step}),
+    setModel: applyModel,
+    // Solves a model without showing it, or the one in the editor when called without arguments.
+    solve: input => TrussAPI.solve(input === undefined ? {...model, grid: step} : input),
+    // Changes the model in the editor with a function that edits a copy of it, then solves it.
+    update(edit) {
+      const draft = clone({...model, grid: step}), returned = edit(draft);
+      return applyModel(returned && typeof returned === 'object' ? returned : draft);
+    },
+    examples: TrussAPI.examples,
+    loadExample: index => applyModel(Models.examples[index]),
+    // Result tab (diagrams, reactions, equilibrium, plv, section), stage ('final', 'primary', or '0', '1', ... for a service structure),
+    // member whose equations are shown, decimals and language ('it' or 'en').
+    show({tab, stage, member, decimals, language} = {}) {
+      if (language) { $('#language').value = language; $('#language').onchange({target: $('#language')}); }
+      if (decimals !== undefined) { ui.decimals = Boolean(decimals); $('#show-decimals').checked = ui.decimals; }
+      Object.assign(ui, Object.fromEntries(Object.entries({tab, stage, member}).filter(([, v]) => v !== undefined)));
+      render();
+      return {tab: ui.tab, stage: ui.stage, member: ui.member, decimals: ui.decimals, language: I18n.lang};
+    },
+    // Error of the last solve shown in the editor, or '' when the model was solved.
+    get problem() { return problem ? tr(problem.template, ...problem.args) : ''; }
+  };
   document.getElementById('workspace').hidden = false;
   calculate();
   document.getElementById('startup-help').remove();
